@@ -75,7 +75,7 @@ const validationSchema = yup.object({
       (value) => dayjs.isDayjs(value) && value.isValid()
     ),
 
-  price: yup.number().required().positive(),
+  price: yup.number().required().min(0),
   assignedTo: yup.string(),
   jobTypeId: yup.string(),
   fileUrl: yup.string(),

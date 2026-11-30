@@ -1,14 +1,14 @@
-import { CircularProgress, Typography } from "@mui/material";
+import { Box, CircularProgress, Typography } from "@mui/material";
 import { PieChart } from "@mui/x-charts/PieChart";
 import { useBillingSummary } from "../../../hooks/billing/useBillingSummary";
 import {
   BillingChartCard,
-  BillingChartCenter,
   BillingChartContent,
+  BillingChartCenter,
   BillingChartLegend,
-  BillingLegendDot,
   BillingLegendItem,
-} from "../../../pages/admin/Billing/Billing.style";
+  BillingLegendDot,
+} from "../BillingLayout/BillingLayout.style";
 
 type BillingChartProps = {
   start: string;
@@ -64,21 +64,21 @@ export const BillingChart = ({ start, end }: BillingChartProps) => {
           </Typography>
         ) : (
           <>
-            <PieChart
-              series={[
-                {
-                  data: chartData,
-                  innerRadius: 85,
-                  outerRadius: 125,
-                  paddingAngle: 2,
-                  cornerRadius: 4,
-                },
-              ]}
-              width={300}
-              height={300}
-              hideLegend
-            />
-
+            <Box sx={{ width: "100%", maxWidth: 300, minWidth: 0 }}>
+              <PieChart
+                series={[
+                  {
+                    data: chartData,
+                    innerRadius: "57%",
+                    outerRadius: "83%",
+                    paddingAngle: 2,
+                    cornerRadius: 4,
+                  },
+                ]}
+                height={300}
+                hideLegend
+              />
+            </Box>
             <BillingChartCenter>
               <Typography variant="body2" color="text.secondary">
                 Total

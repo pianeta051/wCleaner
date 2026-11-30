@@ -1230,15 +1230,10 @@ const getJobs = async (filters, order, exclusiveStartKey, paginate) => {
   }
 
   const filterExpressions = [];
-
   if (isPaid !== undefined) {
     params.ExpressionAttributeNames["#PM"] = "payment_method";
     params.ExpressionAttributeValues[":none"] = { S: "none" };
-    if (isPaid) {
-      filterExpressions.push("#PM <> :none");
-    } else {
-      filterExpressions.push("#PM = :none");
-    }
+    filterExpressions.push(isPaid ? "#PM <> :none" : "#PM = :none");
   }
 
   if (assignedTo) {
@@ -1286,17 +1281,7 @@ const getJobs = async (filters, order, exclusiveStartKey, paginate) => {
       items.push(...(result.Items || []));
     }
 
-    command = new QueryCommand({
-      ...params,
-      ExclusiveStartKey: result.LastEvaluatedKey,
-      Limit: 1,
-    });
-
-    const nextItem = await dynamoClient.send(command);
-
-    if ((nextItem.Items || []).length > 0) {
-      lastEvaluatedKey = result.LastEvaluatedKey;
-    }
+    lastEvaluatedKey = result.LastEvaluatedKey;
   } else {
     while (result.LastEvaluatedKey) {
       command = new QueryCommand({
