@@ -403,6 +403,7 @@ export const getJobs = async (
   try {
     const response = await get("/jobs", {
       ...filters,
+      isPaid: filters.isPaid === undefined ? undefined : String(filters.isPaid),
       order,
       nextToken,
       paginate: paginate === false ? "false" : "true",

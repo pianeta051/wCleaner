@@ -22,7 +22,8 @@ import { InvoicePreviewPage } from "../pages/admin/invoices/InvoicePreviewPage/I
 import { InvoicesList } from "../pages/admin/invoices/InvoicesList/InvoicesList";
 import { InvoiceSettingsPage } from "../pages/admin/invoices/InvoiceSettingsPage/InvoiceSettingsPage";
 import { DueCleanings } from "../pages/admin/customers/addresses/DueCleanings";
-import { Billing } from "../pages/admin/Billing/Billing";
+import { BillingLayout } from "../components/Billing/BillingLayout/BillingLayout";
+import { UnpaidJobs } from "../pages/admin/Billing/UnpaidJobs";
 
 export const AppRoutes: FC = () => {
   const { isInGroup } = useAuth();
@@ -48,7 +49,7 @@ export const AppRoutes: FC = () => {
         path="admin"
         element={
           <AuthenticatedRoute>
-            <Outlet />
+            <AdminLayoutFullWidth />
           </AuthenticatedRoute>
         }
       >
@@ -60,7 +61,7 @@ export const AppRoutes: FC = () => {
         />
 
         {isAdmin ? (
-          <Route path="customers" element={<AdminLayoutFullWidth />}>
+          <Route path="customers">
             <Route index element={<Customers />} />
             <Route path=":slug" element={<CustomerDetails />} />
             <Route path=":customerSlug">
@@ -73,7 +74,7 @@ export const AppRoutes: FC = () => {
             </Route>
           </Route>
         ) : (
-          <Route path="customers" element={<AdminLayoutFullWidth />}>
+          <Route path="customers">
             <Route path=":customerSlug">
               <Route path="jobs">
                 <Route path=":jobId">
@@ -84,7 +85,7 @@ export const AppRoutes: FC = () => {
           </Route>
         )}
 
-        <Route path="profile" element={<AdminLayout />}>
+        <Route path="profile">
           <Route index element={<ProfilePage />} />
         </Route>
 
@@ -100,7 +101,7 @@ export const AppRoutes: FC = () => {
           <Route path="create" element={<CreateUserPage />} />
         </Route>
 
-        <Route path="jobs" element={<AdminLayoutFullWidth />}>
+        <Route path="jobs">
           <Route index element={<JobsPage />} />
           <Route path="new" element={<JobsPage />} />
         </Route>
@@ -109,7 +110,7 @@ export const AppRoutes: FC = () => {
           path="due-cleanings"
           element={
             <AdminRoute>
-              <AdminLayoutFullWidth />
+              <Outlet />
             </AdminRoute>
           }
         >
@@ -120,18 +121,19 @@ export const AppRoutes: FC = () => {
           path="billing"
           element={
             <AdminRoute>
-              <AdminLayoutFullWidth />
+              <BillingLayout />
             </AdminRoute>
           }
         >
-          <Route index element={<Billing />} />
+          <Route index element={<></>} />
+          <Route path="unpaid" element={<UnpaidJobs />} />
         </Route>
 
         <Route
           path="invoices"
           element={
             <AdminRoute>
-              <AdminLayoutFullWidth />
+              <Outlet />
             </AdminRoute>
           }
         >
@@ -142,7 +144,7 @@ export const AppRoutes: FC = () => {
           path="settings"
           element={
             <AdminRoute>
-              <AdminLayoutFullWidth />
+              <Outlet />
             </AdminRoute>
           }
         >

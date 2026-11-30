@@ -192,12 +192,22 @@ app.get("/jobs", async function (req, res) {
   const userSub = req.authData?.userSub;
   const groups = req.authData?.groups;
   const isAdmin = groups.includes("Admin");
+
+  const paidParameter = req.query?.isPaid;
+
+  if (
+    paidParameter !== undefined &&
+    paidParameter !== "true" &&
+    paidParameter !== "false"
+  ) {
+    return res.status(400).json({ error: "isPaid must be true or false" });
+  }
+
+  const isPaid =
+    paidParameter === undefined ? undefined : paidParameter === "true";
+
   const { items: jobsFromDB, lastEvaluatedKey } = await getJobs(
-    {
-      start,
-      end,
-      assignedTo: isAdmin ? undefined : userSub,
-    },
+    { isPaid, start, end, assignedTo: isAdmin ? undefined : userSub },
     order,
     exclusiveStartKey,
     paginate
