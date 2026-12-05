@@ -77,6 +77,17 @@
         "fieldName": "invoice_number",
         "fieldType": "number"
       }
+    },
+    {
+      "name": "address_due_date",
+      "partitionKey": {
+        "fieldName": "due_date_pk",
+        "fieldType": "number"
+      },
+      "sortKey": {
+        "fieldName": "due_date",
+        "fieldType": "number"
+      }
     }
   ],
   "triggerFunctions": []

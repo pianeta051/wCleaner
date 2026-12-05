@@ -77,12 +77,12 @@
       "function": {
         "AdminQueries0c37162b": {
           "deploymentBucketName": "amplify-wcleaner-prod-4c21b-deployment",
-          "s3Key": "amplify-builds/AdminQueries0c37162b-64776178626c7145796e-build.zip"
+          "s3Key": "amplify-builds/AdminQueries0c37162b-31634f7554572b644e36-build.zip"
         },
         "wCleanerApi": {
           "userPoolId": "eu-west-2_LtQEoHXvZ",
           "deploymentBucketName": "amplify-wcleaner-prod-4c21b-deployment",
-          "s3Key": "amplify-builds/wCleanerApi-5345614b707666753741-build.zip"
+          "s3Key": "amplify-builds/wCleanerApi-746f475343695677412b-build.zip"
         },
         "wcleanerCustomMessage": {
           "deploymentBucketName": "amplify-wcleaner-prod-4c21b-deployment",
