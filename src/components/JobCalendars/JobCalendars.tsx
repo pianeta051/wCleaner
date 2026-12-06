@@ -23,11 +23,13 @@ import { JobCard } from "../JobCard/JobCard";
 import { ErrorMessage } from "../ErrorMessage/ErrorMessage";
 import CheckIcon from "@mui/icons-material/Check";
 import {
+  CalendarEventContainer,
+  CalendarEventTitle,
+  CalendarSection,
   CalendarWrapper,
   CheckCircle,
   CheckWrapper,
 } from "./JobCalendar.style";
-import { MobileWeekSelector } from "../MobileWeekSelector/MobileWeekSelector";
 
 import { JobCalendarToolbar } from "../JobCalendarToolbar/JobCalendarToolbar";
 moment.updateLocale("en", { week: { dow: 1 } });
@@ -221,57 +223,64 @@ export const JobCalendars: FC<JobCalendarsProps> = ({
 
   return (
     <>
-      {isMobile && view === Views.DAY && (
-        <MobileWeekSelector date={date} onNavigate={onNavigate} />
-      )}
-
-      <CalendarWrapper className={loading ? "filtering" : undefined}>
-        {!error ? (
-          <Calendar<CalendarEvent>
-            style={{ height: "100%" }}
-            localizer={localizer}
-            events={events}
-            showAllEvents={false}
-            popup
-            drilldownView={Views.DAY}
-            onDrillDown={onDrillDown}
-            timeslots={2}
-            views={
-              isMobile
-                ? [Views.DAY, Views.MONTH]
-                : [Views.DAY, Views.WEEK, Views.MONTH]
-            }
-            startAccessor="start"
-            endAccessor="end"
-            view={view}
-            date={date}
-            onView={onViewChange}
-            onNavigate={onNavigate}
-            onSelectEvent={eventClickHandler}
-            onSelectSlot={calendarClickHandler}
-            selectable
-            step={30}
-            min={dynamicMin}
-            max={maxTime}
-            eventPropGetter={eventPropGetter}
-            components={{
-              toolbar: ({ label, view, views, onNavigate, onView }) => (
-                <JobCalendarToolbar
-                  label={label}
-                  view={view}
-                  views={Array.isArray(views) ? views : []}
-                  onNavigate={onNavigate}
-                  onView={onView}
-                />
-              ),
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              event: CustomEvent as unknown as any,
-            }}
-          />
-        ) : (
-          <ErrorMessage code={error} />
-        )}
-      </CalendarWrapper>
+      <CalendarSection>
+        <CalendarWrapper className={loading ? "filtering" : undefined}>
+          {!error ? (
+            <Calendar<CalendarEvent>
+              style={{ height: "100%" }}
+              localizer={localizer}
+              events={events}
+              showAllEvents={false}
+              popup
+              drilldownView={Views.DAY}
+              onDrillDown={onDrillDown}
+              timeslots={2}
+              views={
+                isMobile
+                  ? [Views.DAY, Views.MONTH]
+                  : [Views.DAY, Views.WEEK, Views.MONTH]
+              }
+              startAccessor="start"
+              endAccessor="end"
+              view={view}
+              date={date}
+              onView={onViewChange}
+              onNavigate={onNavigate}
+              onSelectEvent={eventClickHandler}
+              onSelectSlot={calendarClickHandler}
+              selectable
+              step={30}
+              min={dynamicMin}
+              max={maxTime}
+              eventPropGetter={eventPropGetter}
+              components={{
+                toolbar: ({
+                  label,
+                  date,
+                  view,
+                  views,
+                  onNavigate: navigateCalendar,
+                  onView,
+                }) => (
+                  <JobCalendarToolbar
+                    label={label}
+                    date={date}
+                    view={view}
+                    views={Array.isArray(views) ? views : []}
+                    onNavigate={navigateCalendar}
+                    onView={onView}
+                    onDateChange={onNavigate}
+                  />
+                ),
+                // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                event: CustomEvent as unknown as any,
+              }}
+            />
+          ) : (
+            <ErrorMessage code={error} />
+          )}
+        </CalendarWrapper>
+      </CalendarSection>
 
       {eventJob && (
         <Popover
@@ -315,7 +324,6 @@ export const JobCalendars: FC<JobCalendarsProps> = ({
     </>
   );
 };
-
 const CustomEvent: FC<EventProps<CalendarEvent>> = ({ event, title }) => {
   const resource = event.resource;
 
@@ -325,26 +333,9 @@ const CustomEvent: FC<EventProps<CalendarEvent>> = ({ event, title }) => {
 
   const isCompleted = resource.status === "completed";
   const isMonthView = resource.calendarView === Views.MONTH;
-  const useSmallFont = isMonthView && resource.isMobile;
-
-  const textStyle: React.CSSProperties = isMonthView
-    ? {
-        fontSize: useSmallFont ? "0.65rem" : "0.8rem",
-        lineHeight: 1.2,
-        whiteSpace: "nowrap",
-        overflow: "hidden",
-        textOverflow: "ellipsis",
-      }
-    : {
-        fontSize: useSmallFont ? "0.65rem" : "0.9rem",
-        lineHeight: useSmallFont ? 1.1 : 1.3,
-        whiteSpace: "normal",
-        overflow: "hidden",
-        textOverflow: "ellipsis",
-      };
 
   return (
-    <div style={{ position: "relative" }}>
+    <CalendarEventContainer>
       {isCompleted && (
         <CheckWrapper isMonthlyView={isMonthView}>
           <CheckCircle>
@@ -358,7 +349,12 @@ const CustomEvent: FC<EventProps<CalendarEvent>> = ({ event, title }) => {
         </CheckWrapper>
       )}
 
-      <div style={textStyle}>{title}</div>
-    </div>
+      <CalendarEventTitle
+        isMonthView={isMonthView}
+        isMobile={resource.isMobile}
+      >
+        {title}
+      </CalendarEventTitle>
+    </CalendarEventContainer>
   );
 };
