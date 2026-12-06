@@ -177,6 +177,8 @@ export const JobsPage: FC = () => {
           jobs={jobs}
           view={legendView}
           onChangeView={setLegendView}
+          jobsLoading={loading}
+          jobsError={Boolean(error)}
         />
       </CalendarContainer>
 
