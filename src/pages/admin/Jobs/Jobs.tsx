@@ -3,7 +3,7 @@ import { View, Views } from "react-big-calendar";
 import { Button, Typography, useMediaQuery, useTheme } from "@mui/material";
 import isoWeek from "dayjs/plugin/isoWeek";
 import dayjs from "dayjs";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 
 import { JobCalendars } from "../../../components/JobCalendars/JobCalendars";
 import { JobCalendarColorLegend } from "../../../components/JobCalendarColorLegend/JobCalendarColorLegend";
@@ -15,7 +15,6 @@ import {
   parseCalendarDate,
 } from "../../../components/JobCalendars/JobCalendar.utils";
 import { CalendarContainer, PageContainer, PageHeader } from "./Jobs.style";
-import { useQueueSearchParams } from "../../../hooks/utils/useQueueSearchParams";
 
 dayjs.extend(isoWeek);
 
@@ -62,7 +61,7 @@ export const JobsPage: FC = () => {
 
   const navigate = useNavigate();
   const location = useLocation();
-  const [searchParams, setSearchParams] = useQueueSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const isNewJobRoute = location.pathname === "/admin/jobs/new";
 
@@ -108,18 +107,19 @@ export const JobsPage: FC = () => {
   };
 
   const handleViewChange = (nextView: View) => {
-    const today = new Date();
-
     setView(nextView);
-    setCurrentDate(today);
-
-    updateCalendarUrl(nextView, today);
+    updateCalendarUrl(nextView, currentDate);
   };
 
   const handleNavigate = (nextDate: Date) => {
     setCurrentDate(nextDate);
 
     updateCalendarUrl(view, nextDate);
+  };
+  const handleDrillDown = (nextDate: Date, nextView: View) => {
+    setView(nextView);
+    setCurrentDate(nextDate);
+    updateCalendarUrl(nextView, nextDate);
   };
 
   const handleNewJob = () => {
@@ -170,12 +170,15 @@ export const JobsPage: FC = () => {
           rangeEnd={range.end.toDate()}
           onJobsChanged={reload}
           colorLegendView={legendView}
+          onDrillDown={handleDrillDown}
         />
 
         <JobCalendarColorLegend
           jobs={jobs}
           view={legendView}
           onChangeView={setLegendView}
+          jobsLoading={loading}
+          jobsError={Boolean(error)}
         />
       </CalendarContainer>
 

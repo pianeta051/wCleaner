@@ -41,7 +41,6 @@ do {
         Key: { PK, SK },
         UpdateExpression: "SET #PM = :none",
         ExpressionAttributeNames: {
-          "#PK": "PK",
           "#PM": "payment_method",
         },
         ExpressionAttributeValues: { ":none": { S: "none" } },

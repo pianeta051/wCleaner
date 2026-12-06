@@ -29,6 +29,7 @@ import {
 } from "./JobCalendar.style";
 import { MobileWeekSelector } from "../MobileWeekSelector/MobileWeekSelector";
 
+import { JobCalendarToolbar } from "../JobCalendarToolbar/JobCalendarToolbar";
 moment.updateLocale("en", { week: { dow: 1 } });
 
 export const DEFAULT_COLOR = "#3174ad";
@@ -51,10 +52,12 @@ type JobCalendarsProps = {
   date: Date;
   onViewChange: (view: View) => void;
   onNavigate: (date: Date) => void;
+
   rangeStart: Date;
   rangeEnd: Date;
   onJobsChanged: () => void;
   colorLegendView: "users" | "jobTypes";
+  onDrillDown: (date: Date, view: View) => void;
 };
 
 type CalendarJobResource = Job & {
@@ -78,6 +81,7 @@ export const JobCalendars: FC<JobCalendarsProps> = ({
   date,
   onViewChange,
   onNavigate,
+  onDrillDown,
   rangeStart,
   rangeEnd,
   onJobsChanged,
@@ -230,6 +234,7 @@ export const JobCalendars: FC<JobCalendarsProps> = ({
             showAllEvents={false}
             popup
             drilldownView={Views.DAY}
+            onDrillDown={onDrillDown}
             timeslots={2}
             views={
               isMobile
@@ -250,6 +255,15 @@ export const JobCalendars: FC<JobCalendarsProps> = ({
             max={maxTime}
             eventPropGetter={eventPropGetter}
             components={{
+              toolbar: ({ label, view, views, onNavigate, onView }) => (
+                <JobCalendarToolbar
+                  label={label}
+                  view={view}
+                  views={Array.isArray(views) ? views : []}
+                  onNavigate={onNavigate}
+                  onView={onView}
+                />
+              ),
               // eslint-disable-next-line @typescript-eslint/no-explicit-any
               event: CustomEvent as unknown as any,
             }}
