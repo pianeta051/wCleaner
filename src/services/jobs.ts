@@ -129,12 +129,10 @@ const isJob = (value: unknown): value is Job => {
     return false;
   }
 
-  if (!objectValue.price) {
-    // price is mandatory
-    return false;
-  }
-  if (typeof objectValue.price !== "number") {
-    // price must be of type string
+  if (
+    typeof objectValue.price !== "number" ||
+    !Number.isFinite(objectValue.price)
+  ) {
     return false;
   }
 
