@@ -129,7 +129,7 @@ const validationSchema = yup.object<CustomerFormValues>({
 
         const trimmed = postcode.trim();
 
-        return trimmed.length < 5 || ukPostcodeRegex.test(trimmed);
+        return ukPostcodeRegex.test(trimmed);
       }
     ),
 
@@ -407,6 +407,8 @@ export const CustomerForm: FC<CustomerFormProps> = ({
                     {formik.values.cleaningAddresses.length > 1 && (
                       <AddressDeleteButton
                         size="small"
+                        type="button"
+                        aria-label={`Remove cleaning address ${index + 1}`}
                         onClick={(e) => {
                           e.stopPropagation();
 

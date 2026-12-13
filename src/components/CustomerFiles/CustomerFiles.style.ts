@@ -1,24 +1,23 @@
 import { styled, Box } from "@mui/material";
-import styledComponents from "styled-components";
-export const BoxField = styled(Box)`
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 100px;
-  width: 100%;
-  border-radius: 8px;
-  padding: 8px;
-  border: 1px solid #ddd;
-  transition: box-shadow 0.2s ease;
-  &:hover {
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
-  }
-`;
-export const StyledImage = styledComponents.img`
-  width: 100%;
-  height: auto;
-  display: block;
-  border-radius: 8px;
-  padding: 8px;
-  background-color: #f9f9f9;
-`;
+
+export const BoxField = styled(Box)(({ theme }) => ({
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  height: 200,
+  width: "100%",
+  borderRadius: theme.shape.borderRadius,
+  padding: theme.spacing(1),
+  backgroundColor: theme.palette.action.hover,
+  color: theme.palette.text.secondary,
+  boxSizing: "border-box",
+}));
+
+export const StyledImage = styled("img")(({ theme }) => ({
+  display: "block",
+  width: "100%",
+  height: 200,
+  objectFit: "contain",
+  borderRadius: theme.shape.borderRadius,
+  backgroundColor: theme.palette.action.hover,
+}));

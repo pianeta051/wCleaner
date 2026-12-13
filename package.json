@@ -92,7 +92,8 @@
     "lint": "eslint ./src/**/*.{ts,tsx} --fix",
     "format": "prettier --write .",
     "prepare": "husky install",
-    "cypress:open": "NODE_ENV=development cypress open",
+    "cypress:open": "cypress open",
+    "cypress:open:component": "cypress open --component",
     "cypress:run": "cypress run",
     "cypress:run:component": "cypress run --component",
     "unimported": "npx unimported"
@@ -127,7 +128,7 @@
     "@typescript-eslint/parser": "^8.53.0",
     "@vitejs/plugin-react": "^5.1.2",
     "css-loader": "^7.1.2",
-    "cypress": "14.3.2",
+    "cypress": "15.21.1",
     "cypress-file-upload": "^5.0.8",
     "cypress-get-by-label": "^2.5.0",
     "eslint": "^8.17.0",

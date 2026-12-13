@@ -27,11 +27,11 @@ export const CustomerInvoices: FC<Props> = ({ customerId, customerSlug }) => {
     useCustomerInvoices(customerId);
 
   if (loading) {
-    return <CircularProgress />;
+    return <CircularProgress aria-label="Loading invoices" />;
   }
 
   if (error) {
-    return <Typography color="error">Could not load invoices</Typography>;
+    return <Alert severity="error">Could not load invoices</Alert>;
   }
 
   return (
@@ -44,7 +44,7 @@ export const CustomerInvoices: FC<Props> = ({ customerId, customerSlug }) => {
         <Alert severity="info">No invoices found.</Alert>
       ) : (
         <>
-          <List>
+          <List aria-label="Customer invoices">
             {invoices.map((invoice) => {
               const invoiceUrl =
                 `/admin/customers/${customerSlug}` +
@@ -62,6 +62,7 @@ export const CustomerInvoices: FC<Props> = ({ customerId, customerSlug }) => {
                         href={invoiceUrl}
                         target="_blank"
                         rel="noopener noreferrer"
+                        aria-label={`Download invoice ${invoice.invoiceNumber}`}
                         color="primary"
                       >
                         <DownloadIcon />
@@ -73,6 +74,8 @@ export const CustomerInvoices: FC<Props> = ({ customerId, customerSlug }) => {
                     component={RouterLink}
                     to={invoiceUrl}
                     target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`Open invoice ${invoice.invoiceNumber}`}
                   >
                     <ListItemText
                       primary={invoice.invoiceNumber}
@@ -85,7 +88,13 @@ export const CustomerInvoices: FC<Props> = ({ customerId, customerSlug }) => {
           </List>
 
           {moreToLoad && (
-            <Button variant="outlined" onClick={loadMore} loading={loadingMore}>
+            <Button
+              type="button"
+              variant="outlined"
+              onClick={loadMore}
+              loading={loadingMore}
+              disabled={loadingMore}
+            >
               Load more
             </Button>
           )}

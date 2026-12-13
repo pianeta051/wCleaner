@@ -1,9 +1,9 @@
 import useSWRMutation from "swr/mutation";
 import { extractErrorCode } from "../../services/error";
-
 import { deleteCustomerJob } from "../../services/jobs";
+
 export const useDeleteJob = (customerId: string) => {
-  const { trigger, isMutating, error } = useSWRMutation<
+  const { trigger, isMutating, error, reset } = useSWRMutation<
     void,
     string,
     readonly [string, string] | null,
@@ -23,5 +23,6 @@ export const useDeleteJob = (customerId: string) => {
     deleteCustomerJob: trigger,
     loading: isMutating,
     error: extractErrorCode(error),
+    reset,
   };
 };
