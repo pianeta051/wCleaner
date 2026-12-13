@@ -1,15 +1,25 @@
-import { Box, Grid, Skeleton, Snackbar, Typography } from "@mui/material";
+import {
+  Alert,
+  Box,
+  Grid,
+  IconButton,
+  Link,
+  Skeleton,
+  Snackbar,
+  Typography,
+} from "@mui/material";
+
 import { FC, useEffect, useState } from "react";
+
+import DeleteIcon from "@mui/icons-material/Delete";
+import InsertDriveFileIcon from "@mui/icons-material/InsertDriveFile";
+
 import { FileUploader } from "../FileUploader/FileUploader";
 import { Customer } from "../../types/types";
 import { getFileUrl } from "../../services/files";
-import { DeleteButton, FileDisplay } from "../FileUploader/FileUploader.style";
-import MuiLink from "@mui/material/Link";
 import { BoxField, StyledImage } from "./CustomerFiles.style";
-import DeleteIcon from "@mui/icons-material/Delete";
-import InsertDriveFileIcon from "@mui/icons-material/InsertDriveFile";
+
 import { useReplaceCustomerFiles } from "../../hooks/Customers/files/useReplaceCustomerFiles";
-import MuiAlert from "@mui/material/Alert";
 import { useDeleteFile } from "../../hooks/Files/useDeleteFile";
 
 type CustomerFilesProps = {
@@ -17,87 +27,160 @@ type CustomerFilesProps = {
   jobId?: string;
 };
 
-const isImageFile = (url: string): boolean => {
-  const match = url.match(/\/[^/]*\.(jpg|jpeg|png|gif|bmp|webp|svg)(?=\?|$)/i);
-  return !!match;
+type CustomerFile = {
+  key: string;
+  url: string | null;
 };
 
-const imageLabel = (url: string): { dateLabel: string; fileLabel: string } => {
-  const urlParts = url.split("/");
-  const fileName = urlParts[urlParts.length - 1];
-  const [dateFile, ...labelFileParts] = fileName.split("-");
-  const labelFile = labelFileParts.join("-");
-  const dateLabel = new Date(+dateFile).toISOString();
+type FileMetadata = {
+  fileLabel: string;
+  dateLabel?: string;
+};
+
+const EMPTY_FILE_KEYS: string[] = [];
+
+const isImageFile = (key: string): boolean =>
+  /\.(jpg|jpeg|png|gif|bmp|webp|svg)$/i.test(key);
+
+const getFileMetadata = (key: string): FileMetadata => {
+  const fileName = key.split("/").pop() || key;
+
+  const match = fileName.match(/^(\d+)-(.+)$/);
+
+  if (!match) {
+    return {
+      fileLabel: fileName,
+    };
+  }
+
+  const [, timestamp, fileLabel] = match;
+
+  const date = new Date(Number(timestamp));
+
+  if (Number.isNaN(date.getTime())) {
+    return {
+      fileLabel: fileName,
+    };
+  }
 
   return {
-    dateLabel: dateLabel,
-    fileLabel: labelFile,
+    fileLabel,
+    dateLabel: date.toLocaleDateString("en-GB"),
   };
 };
 
 export const CustomerFiles: FC<CustomerFilesProps> = ({ customer, jobId }) => {
-  const [snackbarOpen, setSnackbarOpen] = useState(false);
-  const [signedFileUrls, setSignedFileUrls] = useState<string[]>([]);
+  const fileKeys = customer.fileUrls ?? EMPTY_FILE_KEYS;
 
-  const {
-    replaceFiles,
-    loading: replacing,
-    error: errorReplacing,
-  } = useReplaceCustomerFiles(customer.id, customer.slug, jobId);
-  const {
-    deleteFile: deleteFile,
-    loading: deleting,
-    error: errorDeleting,
-  } = useDeleteFile();
+  const [files, setFiles] = useState<CustomerFile[]>([]);
+  const [loadingUrls, setLoadingUrls] = useState(fileKeys.length > 0);
 
-  const addFileHandler = async (fileKeys: string[]) => {
-    try {
-      await replaceFiles([...(customer.fileUrls ?? []), ...fileKeys]);
-    } catch {
-      // the hook manages the error
-    }
-  };
+  const [processing, setProcessing] = useState(false);
 
-  const deleteFileHandler = async (index: number) => {
-    if (!customer.fileUrls) return;
-    const fileKeyToDelete = customer.fileUrls[index];
-    try {
-      await deleteFile(fileKeyToDelete);
-      const newFiles = customer.fileUrls.filter((_url, i) => index !== i);
-      await replaceFiles(newFiles);
-    } catch {
-      // error handled by hook
-    }
-  };
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const error = !!errorReplacing || !!errorDeleting;
+  const { replaceFiles, loading: replacing } = useReplaceCustomerFiles(
+    customer.id,
+    customer.slug,
+    jobId
+  );
+
+  const { deleteFile, loading: deleting } = useDeleteFile();
+
+  const busy = processing || replacing || deleting;
 
   useEffect(() => {
-    if (error) {
-      setSnackbarOpen(true);
-    }
-  }, [error]);
+    let active = true;
 
-  useEffect(() => {
+    setFiles([]);
+
+    if (fileKeys.length === 0) {
+      setLoadingUrls(false);
+
+      return () => {
+        active = false;
+      };
+    }
+
+    setLoadingUrls(true);
+
     const fetchSignedUrls = async () => {
-      if (customer?.fileUrls?.length) {
-        try {
-          const urls = await Promise.all(
-            customer.fileUrls.map((key) => getFileUrl(key))
-          );
-          setSignedFileUrls(urls);
-        } catch {
-          setSignedFileUrls([]);
-        }
-      } else {
-        setSignedFileUrls([]);
+      const results = await Promise.allSettled(
+        fileKeys.map(async (key) => ({
+          key,
+          url: await getFileUrl(key),
+        }))
+      );
+
+      if (!active) {
+        return;
       }
+
+      const resolvedFiles = results.map((result, index): CustomerFile => {
+        if (result.status === "fulfilled") {
+          return result.value;
+        }
+
+        return {
+          key: fileKeys[index],
+          url: null,
+        };
+      });
+
+      setFiles(resolvedFiles);
+      setLoadingUrls(false);
     };
 
-    if (customer) {
-      fetchSignedUrls();
+    void fetchSignedUrls();
+
+    return () => {
+      active = false;
+    };
+  }, [customer.id, fileKeys]);
+
+  const addFileHandler = async (newKeys: string[]): Promise<void> => {
+    if (newKeys.length === 0) {
+      return;
     }
-  }, [customer?.fileUrls]);
+
+    setErrorMessage(null);
+    setProcessing(true);
+
+    try {
+      await replaceFiles([...fileKeys, ...newKeys]);
+    } catch (error) {
+      setErrorMessage("File upload failed");
+
+      throw error;
+    } finally {
+      setProcessing(false);
+    }
+  };
+
+  const deleteFileHandler = async (key: string): Promise<void> => {
+    if (busy || !fileKeys.includes(key)) {
+      return;
+    }
+
+    setErrorMessage(null);
+    setProcessing(true);
+
+    try {
+      await deleteFile(key);
+
+      const remainingKeys = fileKeys.filter((fileKey) => fileKey !== key);
+
+      await replaceFiles(remainingKeys);
+
+      setFiles((currentFiles) =>
+        currentFiles.filter((file) => file.key !== key)
+      );
+    } catch {
+      setErrorMessage("File deletion failed");
+    } finally {
+      setProcessing(false);
+    }
+  };
 
   const uploadDirectory = `customers/${customer.id}`;
 
@@ -107,97 +190,161 @@ export const CustomerFiles: FC<CustomerFilesProps> = ({ customer, jobId }) => {
         <FileUploader
           uploadDirectory={uploadDirectory}
           onSubmit={addFileHandler}
+          disabled={busy}
         />
+
         <Grid container spacing={2} sx={{ mt: 2 }}>
-          {replacing || deleting ? (
-            <>
-              <Grid container spacing={2}>
-                <Grid size={4}>
-                  <Skeleton variant="rectangular" width={50} height={200} />
+          {loadingUrls || busy ? (
+            <Grid size={12}>
+              <Box role="status" aria-label="Loading files" aria-busy="true">
+                <Grid container spacing={2}>
+                  {[0, 1, 2].map((index) => (
+                    <Grid
+                      key={index}
+                      size={{
+                        xs: 12,
+                        sm: 6,
+                        md: 4,
+                      }}
+                    >
+                      <Skeleton
+                        variant="rectangular"
+                        width="100%"
+                        height={200}
+                        sx={{ borderRadius: 2 }}
+                      />
+                    </Grid>
+                  ))}
                 </Grid>
-                <Grid size={4}>
-                  <Skeleton variant="rectangular" width={50} height={200} />
-                </Grid>
-                <Grid size={4}>
-                  <Skeleton variant="rectangular" width={50} height={200} />
-                </Grid>
-              </Grid>
-            </>
+              </Box>
+            </Grid>
+          ) : files.length === 0 ? (
+            <Grid size={12}>
+              <Typography variant="body2" color="text.secondary">
+                No files uploaded
+              </Typography>
+            </Grid>
           ) : (
-            <Grid container spacing={2} sx={{ mt: 2 }}>
-              {signedFileUrls.map((url, index) => (
+            files.map(({ key, url }) => {
+              const { fileLabel, dateLabel } = getFileMetadata(key);
+
+              const preview =
+                url && isImageFile(key) ? (
+                  <StyledImage src={url} alt={fileLabel} />
+                ) : (
+                  <BoxField aria-label="File">
+                    <InsertDriveFileIcon fontSize="large" />
+                  </BoxField>
+                );
+
+              return (
                 <Grid
-                  key={index}
+                  key={key}
                   size={{
                     xs: 12,
                     sm: 6,
                     md: 4,
                   }}
                 >
-                  <MuiLink
-                    href={url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    underline="none"
-                    sx={{ display: "block" }}
+                  <Box
+                    role="group"
+                    aria-label={fileLabel}
+                    sx={{
+                      position: "relative",
+                      p: 1,
+                      border: "1px solid",
+                      borderColor: "divider",
+                      borderRadius: 2,
+                      height: "100%",
+                    }}
                   >
-                    <FileDisplay
-                      sx={{ position: "relative", p: 1, borderRadius: 2 }}
-                    >
-                      {isImageFile(url) ? (
-                        <StyledImage
-                          src={url}
-                          alt={`Uploaded file ${index + 1}`}
-                        />
-                      ) : (
-                        <BoxField aria-label="File">
-                          <InsertDriveFileIcon fontSize="large" />
-                        </BoxField>
-                      )}
-
-                      <DeleteButton
-                        aria-label="Delete"
-                        onClick={(e) => {
-                          e.preventDefault();
-                          deleteFileHandler(index);
+                    {url ? (
+                      <Link
+                        href={url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        underline="none"
+                        aria-label={`Open ${fileLabel}`}
+                        sx={{
+                          display: "block",
                         }}
                       >
-                        <DeleteIcon fontSize="small" />
-                      </DeleteButton>
-                    </FileDisplay>
-                    {customer.fileUrls?.[index] && (
-                      <Box sx={{ mt: 1 }}>
-                        <Typography variant="body2" color="text.secondary">
-                          {imageLabel(customer.fileUrls[index]).fileLabel}
-                        </Typography>
-                        <Typography variant="caption" color="text.disabled">
-                          Uploaded:{" "}
-                          {new Date(
-                            imageLabel(customer.fileUrls[index]).dateLabel
-                          ).toLocaleDateString("en-GB")}
-                        </Typography>
-                      </Box>
+                        {preview}
+                      </Link>
+                    ) : (
+                      preview
                     )}
-                  </MuiLink>
+
+                    <IconButton
+                      type="button"
+                      size="small"
+                      aria-label={`Delete ${fileLabel}`}
+                      disabled={busy}
+                      onClick={() => {
+                        void deleteFileHandler(key);
+                      }}
+                      sx={{
+                        position: "absolute",
+                        top: 12,
+                        right: 12,
+                        bgcolor: "background.paper",
+                        boxShadow: 1,
+                        "&:hover": {
+                          bgcolor: "error.main",
+                          color: "error.contrastText",
+                        },
+                      }}
+                    >
+                      <DeleteIcon fontSize="small" />
+                    </IconButton>
+
+                    <Box sx={{ mt: 1 }}>
+                      <Typography
+                        variant="body2"
+                        color="text.secondary"
+                        sx={{
+                          overflowWrap: "anywhere",
+                        }}
+                      >
+                        {fileLabel}
+                      </Typography>
+
+                      {dateLabel && (
+                        <Typography variant="caption" color="text.secondary">
+                          Uploaded: {dateLabel}
+                        </Typography>
+                      )}
+
+                      {!url && (
+                        <Typography variant="body2" color="error">
+                          File unavailable
+                        </Typography>
+                      )}
+                    </Box>
+                  </Box>
                 </Grid>
-              ))}
-            </Grid>
+              );
+            })
           )}
         </Grid>
       </Grid>
+
       <Snackbar
-        open={snackbarOpen}
+        open={errorMessage !== null}
         autoHideDuration={3000}
-        onClose={() => setSnackbarOpen(false)}
-        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+        onClose={() => setErrorMessage(null)}
+        anchorOrigin={{
+          vertical: "bottom",
+          horizontal: "right",
+        }}
       >
-        <MuiAlert
-          onClose={() => setSnackbarOpen(false)}
-          severity={"error"}
+        <Alert
+          severity="error"
+          onClose={() => setErrorMessage(null)}
           sx={{ width: "100%" }}
         >
-          {errorReplacing ? "File upload failed" : "File deletion failed"}
-        </MuiAlert>
+          {errorMessage}
+        </Alert>
       </Snackbar>
     </Grid>
   );

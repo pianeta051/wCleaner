@@ -5,10 +5,12 @@ import {
   DialogContent,
   DialogContentText,
   DialogTitle,
+  IconButton,
 } from "@mui/material";
-import { FC, useState } from "react";
 
-import { ButtonWrapper } from "../DeleteJobButton/DeleteJobButton.style";
+import { FC, useId, useRef, useState } from "react";
+
+import { ButtonWrapper } from "./DeleteJobButton.style";
 import DeleteOutlinedIcon from "@mui/icons-material/DeleteOutlined";
 import { useDeleteJob } from "../../hooks/Jobs/useDeleteJob";
 
@@ -23,55 +25,108 @@ export const DeleteJobButton: FC<DeleteJobButtonProps> = ({
   customerId,
   onDelete,
 }) => {
+  const titleId = useId();
+  const descriptionId = useId();
+
+  const deletingRef = useRef(false);
+
   const [openDeleteAlert, setOpenDeleteAlert] = useState(false);
-  const { deleteCustomerJob, loading, error } = useDeleteJob(customerId);
-  const deleteHandler = () => {
-    deleteCustomerJob(jobId)
-      .then(() => {
-        setOpenDeleteAlert(false);
-        onDelete();
-      })
-      .catch(() => {
-        // Do nothing, the hook manages the error
-      });
+
+  const [deleting, setDeleting] = useState(false);
+
+  const { deleteCustomerJob, loading, error, reset } = useDeleteJob(customerId);
+
+  const busy = loading || deleting;
+
+  const deleteHandler = async () => {
+    if (busy || deletingRef.current) {
+      return;
+    }
+
+    deletingRef.current = true;
+    setDeleting(true);
+
+    try {
+      await deleteCustomerJob(jobId);
+
+      setOpenDeleteAlert(false);
+
+      onDelete();
+    } catch {
+      // The mutation hook handles the error.
+    } finally {
+      deletingRef.current = false;
+      setDeleting(false);
+    }
   };
 
   const openDialog = () => {
+    if (busy) {
+      return;
+    }
+
+    reset();
     setOpenDeleteAlert(true);
   };
 
   const closeDialog = () => {
+    if (busy || deletingRef.current) {
+      return;
+    }
+
     setOpenDeleteAlert(false);
+    reset();
   };
 
   return (
     <>
       <ButtonWrapper>
-        <DeleteOutlinedIcon onClick={openDialog}></DeleteOutlinedIcon>
+        <IconButton
+          type="button"
+          aria-label="Delete job"
+          onClick={openDialog}
+          disabled={busy}
+          size="small"
+        >
+          <DeleteOutlinedIcon />
+        </IconButton>
       </ButtonWrapper>
+
       <Dialog
         open={openDeleteAlert}
         onClose={closeDialog}
-        aria-labelledby="alert-dialog-title"
-        aria-describedby="alert-dialog-description"
+        disableEscapeKeyDown={busy}
+        aria-labelledby={titleId}
+        aria-describedby={descriptionId}
       >
-        <DialogTitle id="alert-dialog-title">{"Are you sure?"}</DialogTitle>
+        <DialogTitle id={titleId}>Are you sure?</DialogTitle>
+
         <DialogContent>
-          <DialogContentText id="alert-dialog-description">
+          <DialogContentText
+            id={descriptionId}
+            role={error ? "alert" : undefined}
+            color={error ? "error" : "text.secondary"}
+          >
             {error
               ? "The Job could not be deleted"
-              : "After deleting this item you wont be able to undo this action."}
+              : "After deleting this item you won't be able to undo this action."}
           </DialogContentText>
         </DialogContent>
+
         <DialogActions>
-          <Button onClick={closeDialog} disabled={loading}>
+          <Button type="button" onClick={closeDialog} disabled={busy} autoFocus>
             Cancel
           </Button>
-          {!error && (
-            <Button onClick={deleteHandler} autoFocus loading={loading}>
-              Agree
-            </Button>
-          )}
+
+          <Button
+            type="button"
+            onClick={deleteHandler}
+            loading={busy}
+            disabled={busy}
+            color="error"
+          >
+            {error ? "Retry" : "Agree"}
+          </Button>
         </DialogActions>
       </Dialog>
     </>

@@ -247,7 +247,13 @@ export const JobsTable: FC<Props> = ({
           );
 
           return (
-            <JobCard key={job.id} variant="outlined" $selected={selected}>
+            <JobCard
+              key={job.id}
+              variant="outlined"
+              $selected={selected}
+              data-job-id={job.id}
+              data-selected={selected}
+            >
               {url ? (
                 <JobCardLink to={url} style={LinkStyle}>
                   {content}
@@ -325,6 +331,8 @@ export const JobsTable: FC<Props> = ({
             return (
               <TableRow
                 key={job.id}
+                data-job-id={job.id}
+                data-selected={jobIdSelected === job.id}
                 hover
                 sx={
                   jobIdSelected === job.id

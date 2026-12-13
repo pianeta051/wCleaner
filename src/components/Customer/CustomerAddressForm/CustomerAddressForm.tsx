@@ -1,4 +1,4 @@
-import { FC, useEffect, useMemo, useState } from "react";
+import { FC, useId } from "react";
 import {
   Button,
   FormControl,
@@ -39,6 +39,12 @@ type CustomerAddressFormProps = {
   disabled?: boolean;
 };
 
+const EMPTY_ADDRESS: CustomerAddressFormValues = {
+  name: "",
+  address: "",
+  postcode: "",
+};
+
 export const CustomerAddressForm: FC<CustomerAddressFormProps> = ({
   onChange,
   value,
@@ -46,27 +52,26 @@ export const CustomerAddressForm: FC<CustomerAddressFormProps> = ({
   errors,
   disabled = false,
 }) => {
-  const hasFrequency = useMemo(() => !!value?.frequency, [!!value?.frequency]);
+  const frequencyUnitLabelId = useId();
+
+  const hasFrequency = !!value?.frequency;
 
   const changeHandler: React.ChangeEventHandler<HTMLInputElement> = (event) => {
     const fieldChanged = event.target.name as keyof CustomerAddressFormValues;
-    const newValue = event.target.value;
 
     onChange?.({
-      ...(value ?? { name: "", address: "", postcode: "" }),
-      [fieldChanged]: newValue,
+      ...(value ?? EMPTY_ADDRESS),
+      [fieldChanged]: event.target.value,
     });
   };
 
   const frequencyValueChangeHandler: React.ChangeEventHandler<
     HTMLInputElement
   > = (event) => {
-    const rawValue = event.target.value;
-
-    const frequencyValue = Number(rawValue);
+    const frequencyValue = Number(event.target.value);
 
     onChange?.({
-      ...(value ?? { name: "", address: "", postcode: "" }),
+      ...(value ?? EMPTY_ADDRESS),
       frequency: {
         value: frequencyValue,
         unit: value?.frequency?.unit ?? "weeks",
@@ -90,7 +95,7 @@ export const CustomerAddressForm: FC<CustomerAddressFormProps> = ({
 
   const addFrequencyHandler = () => {
     onChange?.({
-      ...(value ?? { name: "", address: "", postcode: "" }),
+      ...(value ?? EMPTY_ADDRESS),
       frequency: {
         value: 6,
         unit: "weeks",
@@ -100,9 +105,11 @@ export const CustomerAddressForm: FC<CustomerAddressFormProps> = ({
 
   const removeFrequencyHandler = () => {
     const currentValue = {
-      ...(value ?? { name: "", address: "", postcode: "" }),
+      ...(value ?? EMPTY_ADDRESS),
     };
+
     delete currentValue.frequency;
+
     onChange?.(currentValue);
   };
 
@@ -179,9 +186,12 @@ export const CustomerAddressForm: FC<CustomerAddressFormProps> = ({
 
             <Grid size={{ xs: 12, sm: 5 }}>
               <FormControl fullWidth disabled={disabled || !value?.frequency}>
-                <InputLabel>Frequency unit</InputLabel>
+                <InputLabel id={frequencyUnitLabelId}>
+                  Frequency unit
+                </InputLabel>
 
                 <Select
+                  labelId={frequencyUnitLabelId}
                   label="Frequency unit"
                   value={value?.frequency?.unit ?? "weeks"}
                   onChange={(event) =>
@@ -195,34 +205,38 @@ export const CustomerAddressForm: FC<CustomerAddressFormProps> = ({
                 </Select>
               </FormControl>
             </Grid>
+
             <Grid size={{ xs: 12, sm: 2 }}>
               <AddressDeleteButton
                 size="small"
+                type="button"
+                disabled={disabled}
+                aria-label="Remove cleaning frequency"
                 onClick={removeFrequencyHandler}
               >
                 <CloseIcon />
               </AddressDeleteButton>
             </Grid>
+
             {value?.id && (
               <Grid size={12}>
-                <Grid container spacing={1}>
-                  {value?.id && (
-                    <Grid size={12}>
-                      <Typography variant="body2" color="text.secondary">
-                        Due date:{" "}
-                        {value.dueDate
-                          ? dayjs(value.dueDate).format("DD MMM YYYY")
-                          : "Not scheduled"}
-                      </Typography>
-                    </Grid>
-                  )}
-                </Grid>
+                <Typography variant="body2" color="text.secondary">
+                  Due date:{" "}
+                  {value.dueDate
+                    ? dayjs(value.dueDate).format("DD MMM YYYY")
+                    : "Not scheduled"}
+                </Typography>
               </Grid>
             )}
           </Grid>
         </Grid>
       ) : (
-        <Button variant="text" onClick={addFrequencyHandler}>
+        <Button
+          variant="text"
+          type="button"
+          disabled={disabled}
+          onClick={addFrequencyHandler}
+        >
           Add frequency
         </Button>
       )}

@@ -1,15 +1,22 @@
 import { styled, Box, Paper, Grid, Typography } from "@mui/material";
 
 export const ModalBox = styled(Box)(({ theme }) => ({
-  backgroundColor: "#fff",
+  backgroundColor: theme.palette.background.paper,
   position: "absolute",
   top: "50%",
   left: "50%",
   transform: "translate(-50%, -50%)",
+  width: "calc(100% - 32px)",
+  maxWidth: 640,
+  maxHeight: "calc(100dvh - 32px)",
+  overflowY: "auto",
+  outline: "none",
+  borderRadius: theme.shape.borderRadius,
+
   [theme.breakpoints.down("md")]: {
     width: "100%",
-    overflowY: "auto",
-    maxHeight: "100%",
+    maxWidth: "100%",
+    maxHeight: "100dvh",
   },
 }));
 

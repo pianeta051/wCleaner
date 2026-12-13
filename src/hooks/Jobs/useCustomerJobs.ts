@@ -25,7 +25,11 @@ export const keyFunctionGenerator = (
     pageIndex: number,
     previousPageData: CustomerJobsResponse | null
   ): CustomerJobsKey | null => {
-    if (previousPageData && !previousPageData.nextToken) {
+    if (!customerId) {
+      return null;
+    }
+
+    if (pageIndex > 0 && !previousPageData?.nextToken) {
       return null;
     }
 
@@ -38,6 +42,7 @@ export const keyFunctionGenerator = (
     ];
   };
 };
+
 export const useCustomerJobs = (
   customerId: string,
   filters: JobFilters,
@@ -64,22 +69,36 @@ export const useCustomerJobs = (
     ]: CustomerJobsKey) =>
       getCustomerJobs(customerId, filters, order, nextToken),
     {
-      keepPreviousData: true,
+      keepPreviousData: false,
+      persistSize: false,
       revalidateFirstPage: true,
+      revalidateOnFocus: false,
+      revalidateOnReconnect: false,
     }
   );
 
-  const customerJobs: Job[] = data?.flatMap((page) => page.items) ?? [];
+  // Prevent duplicate jobs across paginated responses.
+  const jobsById = new Map<string, Job>();
+
+  data?.forEach((page) => {
+    page.items.forEach((job) => {
+      jobsById.set(job.id, job);
+    });
+  });
+
+  const customerJobs = Array.from(jobsById.values());
 
   const lastPage = data?.[data.length - 1];
 
   const moreToLoad =
     typeof lastPage?.nextToken === "string" && lastPage.nextToken.length > 0;
 
-  const loadingMore = isValidating && !!data && size > 0;
+  const loadingMore = isValidating && data !== undefined && size > data.length;
 
   const loadMore = () => {
-    if (!moreToLoad || loadingMore) return;
+    if (!moreToLoad || loading || isValidating || error) {
+      return;
+    }
 
     setSize((currentSize) => currentSize + 1);
   };
@@ -92,5 +111,6 @@ export const useCustomerJobs = (
     loadMore,
     loadingMore,
     reload: mutate,
+    isValidating,
   };
 };

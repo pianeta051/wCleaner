@@ -1,8 +1,7 @@
-import { Modal } from "@mui/material";
-import { FC } from "react";
+import { Grid, Modal } from "@mui/material";
+import { FC, useId, useRef, useState } from "react";
 
 import { Customer } from "../../types/types";
-import { Grid } from "@mui/material";
 import { ErrorMessage } from "../ErrorMessage/ErrorMessage";
 import { JobForm, JobFormValues } from "../JobForm/JobForm";
 import { Background, ModalBox, Title, Wrapper } from "./CustomerJobModal.style";
@@ -17,6 +16,7 @@ type CustomerJobModalProps = {
   jobId?: string;
   onClose: () => void;
 };
+
 export const CustomerJobModal: FC<CustomerJobModalProps> = ({
   open,
   customer,
@@ -24,54 +24,73 @@ export const CustomerJobModal: FC<CustomerJobModalProps> = ({
   initialValues,
   onClose,
 }) => {
+  const titleId = useId();
+  const isEditing = Boolean(jobId);
+
+  const submittingRef = useRef(false);
+  const [submitting, setSubmitting] = useState(false);
+
   const {
     addJob,
     loading: creating,
     error: creationError,
   } = useAddJob(customer.id);
+
   const {
     editCustomerJob,
     loading: editing,
     error: editionError,
   } = useCustomerEditJob(customer.id, jobId);
 
-  const submitHandler = (formValues: JobFormValues) => {
-    if (jobId) {
-      editCustomerJob(formValues)
-        .then(() => {
-          onClose();
-        })
-        .catch(() => {
-          // Do nothing, error is handled by the hook
-        });
-    } else {
-      addJob(formValues)
-        .then(() => {
-          onClose();
-        })
-        .catch(() => {
-          // Do nothing, the hook manages the error
-        });
+  const error = isEditing ? editionError : creationError;
+
+  const loading = submitting || (isEditing ? editing : creating);
+
+  const submitHandler = async (formValues: JobFormValues): Promise<void> => {
+    if (loading || submittingRef.current) {
+      return;
+    }
+
+    submittingRef.current = true;
+    setSubmitting(true);
+
+    try {
+      if (jobId) {
+        await editCustomerJob(formValues);
+      } else {
+        await addJob(formValues);
+      }
+
+      onClose();
+    } catch {
+      // The active mutation hook handles the error.
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
     }
   };
-  const error = creationError ?? editionError;
-  const loading = editing || creating;
 
   const closeHandler = () => {
+    if (loading || submittingRef.current) {
+      return;
+    }
+
     onClose();
   };
 
   return (
-    <Modal
-      open={open}
-      onClose={closeHandler}
-      aria-labelledby="New Job"
-      aria-describedby="New Job"
-    >
-      <ModalBox>
+    <Modal open={open} onClose={closeHandler}>
+      <ModalBox
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        aria-busy={loading}
+      >
         <Wrapper container>
           <Grid size={12}>
-            <Title variant="h4">{jobId ? "Edit Job" : "New Job"}</Title>
+            <Title id={titleId} variant="h4">
+              {isEditing ? "Edit Job" : "New Job"}
+            </Title>
           </Grid>
         </Wrapper>
 
@@ -84,6 +103,7 @@ export const CustomerJobModal: FC<CustomerJobModalProps> = ({
             customerId={customer.id}
           />
         </Background>
+
         {error && <ErrorMessage code={error} />}
       </ModalBox>
     </Modal>

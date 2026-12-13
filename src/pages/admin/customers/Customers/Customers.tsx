@@ -90,8 +90,12 @@ export const Customers: FC = () => {
   const searchHandler = (value: string) => {
     setSearchInput(value);
   };
-
-  const isEmpty = customers.length === 0 && !loading && searchInput === "";
+  const isEmpty =
+    customers.length === 0 &&
+    !loading &&
+    !error &&
+    searchInput === "" &&
+    outcodesFilter.length === 0;
 
   return (
     <Wrapper>
