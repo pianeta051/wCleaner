@@ -1,10 +1,12 @@
 import { Router } from "express";
 import { editCustomer } from "../db/customers";
 import { withMessages } from "../errors";
+import { requireAdmin } from "../http";
 
 export const filesRouter = Router();
 
 filesRouter.put("/customers/:customerId/files", async function (req, res) {
+  requireAdmin(req, "User unauthorized");
   const customerId = req.params.customerId;
   const { fileUrls } = req.body;
 

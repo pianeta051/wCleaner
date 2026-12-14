@@ -1,7 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { GetItemCommand, PutItemCommand } from "@aws-sdk/client-dynamodb";
 import request from "supertest";
-import { NOW, TABLE, app, asUser, dynamo, resetMocks, seed } from "./testing";
+import {
+  NOW,
+  TABLE,
+  app,
+  asAnonymous,
+  asUser,
+  dynamo,
+  resetMocks,
+  seed,
+} from "./testing";
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] }).setSystemTime(NOW);
@@ -23,7 +32,6 @@ const DEFAULTS = {
 
 describe("GET /settings/invoice", () => {
   it("returns the stored settings, defaulting missing fields to empty", async () => {
-    asUser();
     seed({
       PK: { S: "settings" },
       SK: { S: "invoice" },
@@ -55,6 +63,22 @@ describe("GET /settings/invoice", () => {
   it("returns the defaults when nothing is stored", async () => {
     const res = await request(app).get("/settings/invoice");
     expect(res.body).toEqual({ settings: DEFAULTS });
+  });
+
+  it("403s for non-admins", async () => {
+    asUser();
+    const res = await request(app).get("/settings/invoice");
+    expect(res.status).toBe(403);
+    expect(res.body).toEqual({ error: "User unauthorized" });
+    expect(dynamo.calls()).toHaveLength(0);
+  });
+
+  it("401s without a caller", async () => {
+    asAnonymous();
+    const res = await request(app).get("/settings/invoice");
+    expect(res.status).toBe(401);
+    expect(res.body).toEqual({ error: "Unauthorized" });
+    expect(dynamo.calls()).toHaveLength(0);
   });
 });
 

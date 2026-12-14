@@ -7,17 +7,19 @@ import {
   getAddressesForInvoices,
   getCustomerInvoices,
   getCustomersForInvoices,
-  getInvoice,
   getInvoices,
+  getJobInvoice,
   updateInvoicePaid,
 } from "../db/invoices";
-import { requireAdmin, str } from "../http";
+import { ForbiddenError } from "../errors";
+import { requireAdmin, requireCaller, str } from "../http";
 import { mapCleaningAddress, mapInvoice } from "../mappers";
 import { generateToken, parseToken } from "../token";
 
 export const invoicesRouter = Router();
 
 invoicesRouter.get("/invoices", async function (req, res) {
+  requireAdmin(req, "User unauthorized");
   const nextToken = str(req.query.nextToken);
   const paginate = req.query.paginate !== "false";
 
@@ -169,8 +171,13 @@ invoicesRouter.get(
   "/customers/:customerId/jobs/:jobId/invoice",
   async (req, res) => {
     const { jobId, customerId } = req.params;
+    const { userSub, isAdmin } = requireCaller(req);
 
-    const invoice = await getInvoice(customerId, jobId);
+    const { invoice, assignedTo } = await getJobInvoice(customerId, jobId);
+
+    if (!isAdmin && assignedTo !== userSub) {
+      throw new ForbiddenError("User unauthorized");
+    }
 
     if (!invoice) {
       res.status(404).json({ error: "INVOICE_NOT_FOUND" });

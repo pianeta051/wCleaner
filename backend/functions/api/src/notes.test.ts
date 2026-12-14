@@ -6,6 +6,8 @@ import {
   T0,
   TABLE,
   app,
+  asAnonymous,
+  asUser,
   customerItem,
   dynamo,
   resetMocks,
@@ -102,6 +104,16 @@ describe("POST /customers/:customerId/note", () => {
     expect(res.status).toBe(404);
     expect(res.body).toEqual({ error: "The customer does not exist" });
   });
+
+  it("403s for non-admins", async () => {
+    asUser();
+    const res = await request(app)
+      .post("/customers/c1/note")
+      .send({ title: "a", content: "b" });
+    expect(res.status).toBe(403);
+    expect(res.body).toEqual({ error: "User unauthorized" });
+    expect(dynamo.calls()).toHaveLength(0);
+  });
 });
 
 describe("PUT /customers/:customerId/note/:noteId", () => {
@@ -175,6 +187,16 @@ describe("PUT /customers/:customerId/note/:noteId", () => {
     expect(res.status).toBe(404);
     expect(res.body).toEqual({ error: "The customer does not exist" });
   });
+
+  it("403s for non-admins", async () => {
+    asUser();
+    const res = await request(app)
+      .put("/customers/c1/note/n1")
+      .send({ title: "a", content: "b" });
+    expect(res.status).toBe(403);
+    expect(res.body).toEqual({ error: "User unauthorized" });
+    expect(dynamo.calls()).toHaveLength(0);
+  });
 });
 
 describe("DELETE /customers/:customerId/note/:noteId", () => {
@@ -205,5 +227,21 @@ describe("DELETE /customers/:customerId/note/:noteId", () => {
     const res = await request(app).delete("/customers/c1/note/n1");
     expect(res.status).toBe(404);
     expect(res.body).toEqual({ error: "NOTE_NOT_FOUND" });
+  });
+
+  it("403s for non-admins", async () => {
+    asUser();
+    const res = await request(app).delete("/customers/c1/note/n1");
+    expect(res.status).toBe(403);
+    expect(res.body).toEqual({ error: "User unauthorized" });
+    expect(dynamo.calls()).toHaveLength(0);
+  });
+
+  it("401s without a caller", async () => {
+    asAnonymous();
+    const res = await request(app).delete("/customers/c1/note/n1");
+    expect(res.status).toBe(401);
+    expect(res.body).toEqual({ error: "Unauthorized" });
+    expect(dynamo.calls()).toHaveLength(0);
   });
 });

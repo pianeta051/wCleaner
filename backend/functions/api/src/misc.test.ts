@@ -28,7 +28,6 @@ const withOutcode = (id: string, outcode?: string) => {
 
 describe("GET /outcodes", () => {
   it("returns the distinct outcodes of active customers", async () => {
-    asUser();
     dynamo.on(ScanCommand).resolves({
       Items: [
         withOutcode("c1", "SW1A"),
@@ -77,6 +76,22 @@ describe("GET /outcodes", () => {
     expect(res.status).toBe(500);
     expect(res.body).toEqual({ error: "Internal server error" });
   });
+
+  it("403s for non-admins", async () => {
+    asUser();
+    const res = await request(app).get("/outcodes");
+    expect(res.status).toBe(403);
+    expect(res.body).toEqual({ error: "User unauthorized" });
+    expect(dynamo.calls()).toHaveLength(0);
+  });
+
+  it("401s without a caller", async () => {
+    asAnonymous();
+    const res = await request(app).get("/outcodes");
+    expect(res.status).toBe(401);
+    expect(res.body).toEqual({ error: "Unauthorized" });
+    expect(dynamo.calls()).toHaveLength(0);
+  });
 });
 
 describe("PUT /customers/:customerId/files", () => {
@@ -124,6 +139,26 @@ describe("PUT /customers/:customerId/files", () => {
     expect(res.status).toBe(404);
     expect(res.body).toEqual({ error: "Not existing customer" });
   });
+
+  it("403s for non-admins", async () => {
+    asUser();
+    const res = await request(app)
+      .put("/customers/c1/files")
+      .send({ fileUrls: [] });
+    expect(res.status).toBe(403);
+    expect(res.body).toEqual({ error: "User unauthorized" });
+    expect(dynamo.calls()).toHaveLength(0);
+  });
+
+  it("401s without a caller", async () => {
+    asAnonymous();
+    const res = await request(app)
+      .put("/customers/c1/files")
+      .send({ fileUrls: [] });
+    expect(res.status).toBe(401);
+    expect(res.body).toEqual({ error: "Unauthorized" });
+    expect(dynamo.calls()).toHaveLength(0);
+  });
 });
 
 describe("caller lookup", () => {
@@ -135,15 +170,14 @@ describe("caller lookup", () => {
   });
 
   it("fetches them once on routes that do", async () => {
-    asUser();
     seed(customerItem());
     const res = await request(app)
       .post("/customers/c1/note")
       .send({ title: "Gate", content: "Code 1234" });
-    expect(res.body.note.author).toBe("Uma User");
+    expect(res.body.note.author).toBe("Ada Admin");
     expect(
       cognito.commandCalls(AdminGetUserCommand).map((c) => c.args[0].input)
-    ).toEqual([{ UserPoolId: "eu-west-2_pool", Username: "user-sub" }]);
+    ).toEqual([{ UserPoolId: "eu-west-2_pool", Username: "admin-sub" }]);
   });
 
   it("skips it without a caller", async () => {

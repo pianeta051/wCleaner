@@ -13,6 +13,7 @@ import {
   addressItem,
   addressJson,
   app,
+  asAnonymous,
   asUser,
   customerItem,
   customerJson,
@@ -264,6 +265,22 @@ describe("GET /customers", () => {
       ExpressionAttributeValues: { ":name": { S: "jane" } },
     });
   });
+
+  it("403s for non-admins", async () => {
+    asUser();
+    const res = await request(app).get("/customers");
+    expect(res.status).toBe(403);
+    expect(res.body).toEqual({ error: "User unauthorized" });
+    expect(dynamo.calls()).toHaveLength(0);
+  });
+
+  it("401s without a caller", async () => {
+    asAnonymous();
+    const res = await request(app).get("/customers");
+    expect(res.status).toBe(401);
+    expect(res.body).toEqual({ error: "Unauthorized" });
+    expect(dynamo.calls()).toHaveLength(0);
+  });
 });
 
 describe("GET /customers/:slug", () => {
@@ -313,6 +330,14 @@ describe("GET /customer-by-id/:id", () => {
     const res = await request(app).get("/customer-by-id/c1");
     expect(res.status).toBe(404);
     expect(res.body).toEqual({ message: "This customer does not exist" });
+  });
+
+  it("403s for non-admins", async () => {
+    asUser();
+    const res = await request(app).get("/customer-by-id/c1");
+    expect(res.status).toBe(403);
+    expect(res.body).toEqual({ error: "User unauthorized" });
+    expect(dynamo.calls()).toHaveLength(0);
   });
 });
 
@@ -465,6 +490,14 @@ describe("POST /customers", () => {
     expect(res.status).toBe(400);
     expect(res.body).toEqual({ error: "INVALID_POSTCODE" });
     expect(dynamo.commandCalls(PutItemCommand)).toHaveLength(0);
+  });
+
+  it("403s for non-admins", async () => {
+    asUser();
+    const res = await request(app).post("/customers").send({ name: "Jane" });
+    expect(res.status).toBe(403);
+    expect(res.body).toEqual({ error: "User unauthorized" });
+    expect(dynamo.calls()).toHaveLength(0);
   });
 });
 
@@ -660,6 +693,14 @@ describe("PUT /customers/:id", () => {
     expect(dynamo.commandCalls(UpdateItemCommand)).toHaveLength(1);
     expect(dynamo.commandCalls(PutItemCommand)).toHaveLength(0);
   });
+
+  it("403s for non-admins", async () => {
+    asUser();
+    const res = await request(app).put("/customers/c1").send({ name: "Jane" });
+    expect(res.status).toBe(403);
+    expect(res.body).toEqual({ error: "User unauthorized" });
+    expect(dynamo.calls()).toHaveLength(0);
+  });
 });
 
 describe("DELETE /customers/:id", () => {
@@ -756,9 +797,11 @@ describe("DELETE /customers/:id", () => {
     ).toEqual(["profile", "address_a1"]);
   });
 
-  it("is allowed for non-admins", async () => {
+  it("403s for non-admins", async () => {
     asUser();
     const res = await request(app).delete("/customers/c1");
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(403);
+    expect(res.body).toEqual({ error: "User unauthorized" });
+    expect(dynamo.calls()).toHaveLength(0);
   });
 });

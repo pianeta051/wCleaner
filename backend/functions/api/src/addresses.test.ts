@@ -15,6 +15,8 @@ import {
   addressItem,
   addressJson,
   app,
+  asAnonymous,
+  asUser,
   customerItem,
   dynamo,
   jobItem,
@@ -84,6 +86,14 @@ describe("POST /customers/:customerId/address", () => {
     expect(res.body).toEqual({ error: "DUPLICATED_ADDRESS_NAME" });
     expect(dynamo.commandCalls(PutItemCommand)).toHaveLength(0);
   });
+
+  it("403s for non-admins", async () => {
+    asUser();
+    const res = await request(app).post("/customers/c1/address").send(body);
+    expect(res.status).toBe(403);
+    expect(res.body).toEqual({ error: "User unauthorized" });
+    expect(dynamo.calls()).toHaveLength(0);
+  });
 });
 
 describe("DELETE /customers/:customerId/address/:addressId", () => {
@@ -150,6 +160,14 @@ describe("DELETE /customers/:customerId/address/:addressId", () => {
     const res = await request(app).delete("/customers/c1/address/a2");
     expect(res.status).toBe(200);
   });
+
+  it("403s for non-admins", async () => {
+    asUser();
+    const res = await request(app).delete("/customers/c1/address/a1");
+    expect(res.status).toBe(403);
+    expect(res.body).toEqual({ error: "User unauthorized" });
+    expect(dynamo.calls()).toHaveLength(0);
+  });
 });
 
 describe("GET /customers/:customerId/addresses", () => {
@@ -200,6 +218,14 @@ describe("GET /customers/:customerId/addresses", () => {
       },
     });
     expect(queries[1].ExclusiveStartKey).toEqual(K1);
+  });
+
+  it("403s for non-admins", async () => {
+    asUser();
+    const res = await request(app).get("/customers/c1/addresses");
+    expect(res.status).toBe(403);
+    expect(res.body).toEqual({ error: "User unauthorized" });
+    expect(dynamo.calls()).toHaveLength(0);
   });
 });
 
@@ -336,5 +362,21 @@ describe("GET /addresses/due", () => {
     expect(res.body).toEqual({
       error: "Internal server error",
     });
+  });
+
+  it("403s for non-admins", async () => {
+    asUser();
+    const res = await request(app).get("/addresses/due");
+    expect(res.status).toBe(403);
+    expect(res.body).toEqual({ error: "User unauthorized" });
+    expect(dynamo.calls()).toHaveLength(0);
+  });
+
+  it("401s without a caller", async () => {
+    asAnonymous();
+    const res = await request(app).get("/addresses/due");
+    expect(res.status).toBe(401);
+    expect(res.body).toEqual({ error: "Unauthorized" });
+    expect(dynamo.calls()).toHaveLength(0);
   });
 });

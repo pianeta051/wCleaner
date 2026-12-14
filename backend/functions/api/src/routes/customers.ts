@@ -16,7 +16,7 @@ import {
   getCustomers,
 } from "../db/customers";
 import { withMessages } from "../errors";
-import { str } from "../http";
+import { requireAdmin, str } from "../http";
 import { mapCleaningAddress, mapCustomer } from "../mappers";
 import { generateToken, parseToken } from "../token";
 import type { CleaningAddressChanges, NewCleaningAddress } from "../types";
@@ -26,6 +26,7 @@ type AddressBody = { id?: string };
 export const customersRouter = Router();
 
 customersRouter.get("/customers", async function (req, res) {
+  requireAdmin(req, "User unauthorized");
   const nextToken = str(req.query.nextToken);
   const limitParameter = str(req.query.limit);
   const limit = limitParameter ? +limitParameter : 100;
@@ -97,6 +98,7 @@ customersRouter.get("/customers/:slug", async function (req, res) {
 });
 
 customersRouter.get("/customer-by-id/:id", async function (req, res) {
+  requireAdmin(req, "User unauthorized");
   const id = req.params.id;
   const customerFromDb = await getCustomerById(id);
 
@@ -109,6 +111,7 @@ customersRouter.get("/customer-by-id/:id", async function (req, res) {
 });
 
 customersRouter.post("/customers", async function (req, res) {
+  requireAdmin(req, "User unauthorized");
   const cleaningAddresses: NewCleaningAddress[] =
     req.body.cleaningAddresses ?? [];
   const rethrow = withMessages({
@@ -130,6 +133,7 @@ customersRouter.post("/customers", async function (req, res) {
 });
 
 customersRouter.put("/customers/:id", async function (req, res) {
+  requireAdmin(req, "User unauthorized");
   const id = req.params.id;
   const { cleaningAddresses = [], ...customer } = req.body;
   const rethrow = withMessages({
@@ -170,6 +174,7 @@ customersRouter.put("/customers/:id", async function (req, res) {
 });
 
 customersRouter.delete("/customers/:id", async function (req, res) {
+  requireAdmin(req, "User unauthorized");
   await deleteCustomer(req.params.id).catch(
     withMessages({ ADDRESS_HAS_PENDING_JOBS: "This customer has pending jobs" })
   );

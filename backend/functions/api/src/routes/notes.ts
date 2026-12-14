@@ -6,10 +6,12 @@ import {
 } from "../db/notes";
 import { getCallerInfo } from "../authentication";
 import { withMessages } from "../errors";
+import { requireAdmin } from "../http";
 
 export const notesRouter = Router();
 
 notesRouter.post("/customers/:customerId/note", async function (req, res) {
+  requireAdmin(req, "User unauthorized");
   const customerId = req.params.customerId;
   const { title, content, isFavourite = false } = req.body;
 
@@ -49,6 +51,7 @@ notesRouter.post("/customers/:customerId/note", async function (req, res) {
 notesRouter.put(
   "/customers/:customerId/note/:noteId",
   async function (req, res) {
+    requireAdmin(req, "User unauthorized");
     const customerId = req.params.customerId;
     const noteId = req.params.noteId;
     const { title, content, isFavourite = false } = req.body;
@@ -93,6 +96,7 @@ notesRouter.put(
 notesRouter.delete(
   "/customers/:customerId/note/:noteId",
   async function (req, res) {
+    requireAdmin(req, "User unauthorized");
     const noteId = req.params.noteId;
     const customerId = req.params.customerId;
     await deleteCustomerNote(customerId, noteId);

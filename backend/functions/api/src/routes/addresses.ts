@@ -8,6 +8,7 @@ import {
 } from "../db/addresses";
 import { getCustomersByIds } from "../db/customers";
 import { withMessages } from "../errors";
+import { requireAdmin } from "../http";
 import { mapCleaningAddress } from "../mappers";
 
 export const addressesRouter = Router();
@@ -15,6 +16,7 @@ export const addressesRouter = Router();
 addressesRouter.post(
   "/customers/:customerId/address",
   async function (req, res) {
+    requireAdmin(req, "User unauthorized");
     const customerId = req.params.customerId;
     const { name, address, postcode } = req.body;
 
@@ -51,6 +53,7 @@ addressesRouter.post(
 addressesRouter.delete(
   "/customers/:customerId/address/:addressId",
   async function (req, res) {
+    requireAdmin(req, "User unauthorized");
     const customerId = req.params.customerId;
     const addressId = req.params.addressId;
     await deleteAddress(customerId, addressId).catch(
@@ -66,6 +69,7 @@ addressesRouter.delete(
 addressesRouter.get(
   "/customers/:customerId/addresses",
   async function (req, res) {
+    requireAdmin(req, "User unauthorized");
     const id = req.params.customerId;
     const items = await getCleaningAddresses(id);
 
@@ -76,6 +80,7 @@ addressesRouter.get(
 );
 
 addressesRouter.get("/addresses/due", async function (req, res) {
+  requireAdmin(req, "User unauthorized");
   const days = Number(req.query.days) || 7;
 
   const end = dayjs().endOf("day").add(days, "day").valueOf();

@@ -11,5 +11,7 @@ export const requireCaller = (req: Request) => {
 };
 
 export const requireAdmin = (req: Request, message: string) => {
-  if (!requireCaller(req).isAdmin) throw new ForbiddenError(message);
+  const caller = requireCaller(req);
+  if (!caller.isAdmin) throw new ForbiddenError(message);
+  return caller;
 };

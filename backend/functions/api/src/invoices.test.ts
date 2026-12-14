@@ -14,6 +14,7 @@ import {
   addressItem,
   addressJson,
   app,
+  asAnonymous,
   asUser,
   customerItem,
   customerJson,
@@ -142,6 +143,22 @@ describe("GET /invoices", () => {
     expect(
       dynamo.commandCalls(QueryCommand)[0].args[0].input.ExclusiveStartKey
     ).toEqual(K1);
+  });
+
+  it("403s for non-admins", async () => {
+    asUser();
+    const res = await request(app).get("/invoices");
+    expect(res.status).toBe(403);
+    expect(res.body).toEqual({ error: "User unauthorized" });
+    expect(dynamo.calls()).toHaveLength(0);
+  });
+
+  it("401s without a caller", async () => {
+    asAnonymous();
+    const res = await request(app).get("/invoices");
+    expect(res.status).toBe(401);
+    expect(res.body).toEqual({ error: "Unauthorized" });
+    expect(dynamo.calls()).toHaveLength(0);
   });
 });
 
@@ -538,13 +555,23 @@ describe("DELETE /customers/:customerId/jobs/:jobId/invoice", () => {
 });
 
 describe("GET /customers/:customerId/jobs/:jobId/invoice", () => {
-  it("returns the invoice with its address", async () => {
-    asUser();
+  it("returns the invoice with its address to admins", async () => {
     seed(invoicedJob({}, { payment_method: { S: "cash" } }), addressItem());
     const res = await request(app).get("/customers/c1/jobs/j1/invoice");
     expect(res.status).toBe(200);
     expect(res.body).toEqual({
       invoice: { ...invoiceJson(), paid: true, address: addressJson() },
+    });
+    expect(dynamo.commandCalls(GetItemCommand)).toHaveLength(2);
+  });
+
+  it("returns it to the job's assignee", async () => {
+    asUser();
+    seed(invoicedJob(), addressItem());
+    const res = await request(app).get("/customers/c1/jobs/j1/invoice");
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      invoice: { ...invoiceJson(), address: addressJson() },
     });
   });
 
@@ -553,6 +580,25 @@ describe("GET /customers/:customerId/jobs/:jobId/invoice", () => {
     const res = await request(app).get("/customers/c1/jobs/j1/invoice");
     expect(res.status).toBe(404);
     expect(res.body).toEqual({ error: "INVOICE_NOT_FOUND" });
+  });
+
+  it("403s for a non-admin who isn't the assignee, invoice or not", async () => {
+    asUser("other-sub");
+    seed(invoicedJob(), addressItem());
+    const res = await request(app).get("/customers/c1/jobs/j1/invoice");
+    expect(res.status).toBe(403);
+    expect(res.body).toEqual({ error: "User unauthorized" });
+    expect(dynamo.commandCalls(GetItemCommand)).toHaveLength(1);
+    const missing = await request(app).get("/customers/c1/jobs/j2/invoice");
+    expect(missing.status).toBe(403);
+  });
+
+  it("401s without a caller", async () => {
+    asAnonymous();
+    const res = await request(app).get("/customers/c1/jobs/j1/invoice");
+    expect(res.status).toBe(401);
+    expect(res.body).toEqual({ error: "Unauthorized" });
+    expect(dynamo.calls()).toHaveLength(0);
   });
 });
 

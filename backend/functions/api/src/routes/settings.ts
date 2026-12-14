@@ -17,7 +17,8 @@ const DEFAULT_INVOICE_SETTINGS = {
 
 export const settingsRouter = Router();
 
-settingsRouter.get("/settings/invoice", async function (_req, res) {
+settingsRouter.get("/settings/invoice", async function (req, res) {
+  requireAdmin(req, "User unauthorized");
   const item = await getInvoiceSettings();
 
   res.json({

@@ -62,10 +62,11 @@ export const getAddressesForInvoices = async <T extends CustomerAndAddressRef>(
 ): Promise<Record<string, CleaningAddress>> =>
   batchGetAddresses(toCustomerAndAddressIds(invoices));
 
-export const getInvoice = async (
+// The job's invoice (null if none) and its assignee, from one read of the job item.
+export const getJobInvoice = async (
   customerId: string,
   jobId: string
-): Promise<Invoice | null> => {
+): Promise<{ invoice: Invoice | null; assignedTo?: string }> => {
   const res = await dynamoClient.send(
     new GetItemCommand({
       TableName: tableName(),
@@ -76,8 +77,16 @@ export const getInvoice = async (
     })
   );
 
-  return res.Item?.invoice_number ? mapInvoice(res.Item) : null;
+  return {
+    invoice: res.Item?.invoice_number ? mapInvoice(res.Item) : null,
+    assignedTo: res.Item?.assigned_to?.S,
+  };
 };
+
+export const getInvoice = async (
+  customerId: string,
+  jobId: string
+): Promise<Invoice | null> => (await getJobInvoice(customerId, jobId)).invoice;
 
 export const getInvoices = async (
   pagination: InvoicePagination = {},

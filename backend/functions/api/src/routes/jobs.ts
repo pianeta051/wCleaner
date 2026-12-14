@@ -21,7 +21,7 @@ import {
   UnauthorizedError,
   withMessages,
 } from "../errors";
-import { requireCaller, str } from "../http";
+import { requireAdmin, requireCaller, str } from "../http";
 import {
   mapCustomerJobs,
   mapJob,
@@ -149,6 +149,7 @@ jobsRouter.get("/customers/:customerId/jobs/:jobId", async function (req, res) {
 });
 
 jobsRouter.get("/customers/:customerId/jobs", async function (req, res) {
+  requireAdmin(req, "User unauthorized");
   const id = req.params.customerId;
   const nextToken = str(req.query.nextToken);
   const limit = str(req.query.limit);
@@ -162,7 +163,6 @@ jobsRouter.get("/customers/:customerId/jobs", async function (req, res) {
   const jobTypeIdParameter = str(req.query.jobTypeId);
   const addressIdParameter = str(req.query.addressId);
   const { start, end } = mapJobTemporalFilters(startParameter, endParameter);
-  const { userSub, isAdmin } = requireCaller(req);
   const order = str(req.query.order);
 
   const minPrice =
@@ -177,7 +177,7 @@ jobsRouter.get("/customers/:customerId/jobs", async function (req, res) {
       end,
       minPrice,
       maxPrice,
-      assignedTo: isAdmin ? assignedToParameter : userSub,
+      assignedTo: assignedToParameter,
       jobTypeId: jobTypeIdParameter,
       addressId: addressIdParameter,
     },
@@ -188,9 +188,8 @@ jobsRouter.get("/customers/:customerId/jobs", async function (req, res) {
 
   const responseToken = generateToken(lastEvaluatedKey);
   const jobs = items.map(mapCustomerJobs);
-  const noJobUsers: Record<string, UserInfo> = {};
   const [jobUsers, addresses] = await Promise.all([
-    isAdmin ? getJobUsers(items) : noJobUsers,
+    getJobUsers(items),
     getAddressesForJobs(jobs),
   ]);
   const enrichedJobs = jobs.map((job) => {
@@ -210,16 +209,10 @@ jobsRouter.get("/customers/:customerId/jobs", async function (req, res) {
 });
 
 jobsRouter.post("/customers/:customerId/job", async function (req, res) {
+  const { userSub } = requireAdmin(req, "User unauthorized");
   const customerId = req.params.customerId;
   const job = mapJobFromRequestBody(req.body);
-  const userSub = req.authData?.userSub;
-  const groups = req.authData?.groups;
-  const isAdmin = groups?.includes("Admin");
-
-  let assignedTo = userSub;
-  if (isAdmin && job?.assignedTo) {
-    assignedTo = job.assignedTo;
-  }
+  const assignedTo = job.assignedTo || userSub;
   // Before the write, so a Cognito failure leaves nothing behind.
   const { email, name, color } = (await getCallerInfo(req)) ?? {};
   const createdJob = await addCustomerJob(customerId, job, assignedTo).catch(
@@ -292,6 +285,7 @@ jobsRouter.put(
 jobsRouter.delete(
   "/customers/:customerId/job/:jobId",
   async function (req, res) {
+    requireAdmin(req, "User unauthorized");
     const customerId = req.params.customerId;
     const jobId = req.params.jobId;
     const jobFromDb = await getJobItem(customerId, jobId);

@@ -433,23 +433,6 @@ describe("GET /customers/:customerId/jobs", () => {
     });
   });
 
-  it("forces the caller as assignee for non-admins and omits assignedTo", async () => {
-    asUser();
-    dynamo.on(QueryCommand).resolves({ Items: [jobItem()] });
-    const res = await request(app).get(
-      "/customers/c1/jobs?assignedTo=other-sub"
-    );
-    expect(res.body).toEqual({
-      jobs: [{ ...jobJson(), address: "Unknown", postcode: "" }],
-      nextToken: "",
-    });
-    const input = dynamo.commandCalls(QueryCommand)[0].args[0].input;
-    expect(input.ExpressionAttributeValues?.[":assigned_to"]).toEqual({
-      S: "user-sub",
-    });
-    expect(input).toMatchObject({ ScanIndexForward: false, Limit: 10 });
-  });
-
   it("pages with a token that round-trips into ExclusiveStartKey", async () => {
     const K1 = {
       PK: { S: "customer_c1" },
@@ -491,6 +474,14 @@ describe("GET /customers/:customerId/jobs", () => {
       ExclusiveStartKey: K1,
       Limit: 1,
     });
+  });
+
+  it("403s for non-admins", async () => {
+    asUser();
+    const res = await request(app).get("/customers/c1/jobs");
+    expect(res.status).toBe(403);
+    expect(res.body).toEqual({ error: "User unauthorized" });
+    expect(dynamo.calls()).toHaveLength(0);
   });
 });
 
@@ -563,21 +554,16 @@ describe("POST /customers/:customerId/job", () => {
     });
   });
 
-  it("assigns non-admins' jobs to themselves and clears the due date without a frequency", async () => {
-    asUser();
+  it("assigns the job to the caller without an assignee and clears the due date without a frequency", async () => {
     seed(customerItem(), addressItem());
-    const res = await request(app).post("/customers/c1/job").send(body);
+    const { assignedTo: _a, ...unassigned } = body;
+    const res = await request(app).post("/customers/c1/job").send(unassigned);
     expect(res.status).toBe(200);
-    expect(res.body.job.assignedTo).toEqual({
-      sub: "user-sub",
-      email: "uma@x.com",
-      name: "Uma User",
-      color: "#222222",
-    });
+    expect(res.body.job.assignedTo).toEqual(userInfo("admin-sub"));
     expect(
       dynamo.commandCalls(PutItemCommand)[0].args[0].input.Item?.assigned_to
     ).toEqual({
-      S: "user-sub",
+      S: "admin-sub",
     });
     expect(dynamo.commandCalls(UpdateItemCommand)[0].args[0].input).toEqual({
       TableName: TABLE,
@@ -592,6 +578,14 @@ describe("POST /customers/:customerId/job", () => {
     expect(res.status).toBe(404);
     expect(res.body).toEqual({ error: "Customer not registered!" });
     expect(dynamo.commandCalls(PutItemCommand)).toHaveLength(0);
+  });
+
+  it("403s for non-admins", async () => {
+    asUser();
+    const res = await request(app).post("/customers/c1/job").send(body);
+    expect(res.status).toBe(403);
+    expect(res.body).toEqual({ error: "User unauthorized" });
+    expect(dynamo.calls()).toHaveLength(0);
   });
 });
 
@@ -773,5 +767,21 @@ describe("DELETE /customers/:customerId/job/:jobId", () => {
     expect(res.status).toBe(404);
     expect(res.body).toEqual({ error: "JOB_NOT_FOUND" });
     expect(dynamo.commandCalls(DeleteItemCommand)).toHaveLength(0);
+  });
+
+  it("403s for non-admins", async () => {
+    asUser();
+    const res = await request(app).delete("/customers/c1/job/j1");
+    expect(res.status).toBe(403);
+    expect(res.body).toEqual({ error: "User unauthorized" });
+    expect(dynamo.calls()).toHaveLength(0);
+  });
+
+  it("401s without a caller", async () => {
+    asAnonymous();
+    const res = await request(app).delete("/customers/c1/job/j1");
+    expect(res.status).toBe(401);
+    expect(res.body).toEqual({ error: "Unauthorized" });
+    expect(dynamo.calls()).toHaveLength(0);
   });
 });
