@@ -92,7 +92,7 @@ They reload on changes. Like the deployed APIs, they answer 401 without a valid 
 
 ## Update the bootstrap stack
 
-**When:** `infra/bootstrap.yaml` changed (e.g. the execution role needs a new permission), or a repo has to be added to or removed from the account. Admin only: CI can't change this stack.
+**When:** `infra/bootstrap.yaml` changed (e.g. the execution role needs a new permission), or a repo has to be added to or removed from the account. Admin only: CI can't change this stack. Do it **before** merging the change that needs the new permission: the merge triggers a deploy, which fails with `AccessDenied` until the bootstrap is updated.
 
 1. Pull the latest `main`. To change the repos, edit `GITHUB_REPOS` in `infra/bootstrap.env` (it's the full list, not just the new ones).
 2. Do [step 2 above](#bootstrap-an-aws-account) and run `infra/scripts/deploy-bootstrap.sh` again. If nothing changed it says `No changes to deploy`.
@@ -131,7 +131,7 @@ They reload on changes. Like the deployed APIs, they answer 401 without a valid 
 
 4. Create the environments. **Settings** → **Environments** (left sidebar) → **New environment** → name it `dev` → **Configure environment**. You don't need to change anything on the next page. Go back and do the same for `prod`.
 
-5. Check it works. Open the **Actions** tab, pick **Deploy infra** in the left sidebar, then the **Run workflow** dropdown on the right → branch `main` → **Run workflow**. Refresh and click the new run to follow it. It should go green, and the **Deploy** step should end with `Successfully created/updated stack - wcleaner-dev` (or `No changes to deploy`).
+5. Check it works. Open the **Actions** tab, pick **Deploy infra** in the left sidebar, then the **Run workflow** dropdown on the right → branch `main` → **Run workflow**. Refresh and click the new run to follow it. It should go green, and the **Deploy infra** step should end with `Successfully created/updated stack - wcleaner-dev` (or `No changes to deploy`).
 
 To deploy an environment to a different account, set `AWS_ROLE_ARN` (and `AWS_REGION`) as variables on that environment instead of on the repo: **Settings** → **Environments** → click the environment → **Environment variables** → **Add environment variable**.
 
@@ -141,7 +141,7 @@ To deploy an environment to a different account, set `AWS_ROLE_ARN` (and `AWS_RE
 
 **When:** automatically on every push to `main`, or by hand from Actions → **Deploy infra** → Run workflow. It only deploys `dev` for now.
 
-A run has two steps: **Deploy** (the infra) and **Deploy front-end** ([below](#deploy-the-front-end)). The first ends with `Successfully created/updated stack - wcleaner-dev` (or `No changes to deploy`) and the stack outputs; the second with `Front-end published: <AppUrl>`.
+A run first checks the params files and the Lambda code (typecheck and tests), then has two deploy steps: **Deploy infra** and **Deploy front-end** ([below](#deploy-the-front-end)). The first ends with `Successfully created/updated stack - wcleaner-dev` (or `No changes to deploy`) and the stack outputs; the second with `Front-end published: <AppUrl>`.
 
 ### Locally
 
@@ -160,7 +160,7 @@ infra/scripts/deploy.sh <env>   # dev or prod
 
 The script prints the account and region first: Ctrl-C if they're wrong. It's safe to re-run with no changes.
 
-This deploys the infra only. To publish the front-end too, see [Deploy the front-end](#deploy-the-front-end).
+This deploys the infra only, including the Lambdas and the two HTTP APIs (their URLs are the `ApiUrl` and `AdminQueriesUrl` outputs). To publish the front-end too, see [Deploy the front-end](#deploy-the-front-end).
 
 ## Deploy the front-end
 
