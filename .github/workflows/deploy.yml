@@ -1,4 +1,4 @@
-name: Deploy infra
+name: Deploy
 
 on:
   workflow_dispatch:
