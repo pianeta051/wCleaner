@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Runs the admin-queries locally; see "Run the APIs locally" in the README.
+set -euo pipefail
+cd "$(dirname "$0")/backend/functions"
+if [ ! -f .env.local ]; then
+  echo "backend/functions/.env.local is missing: copy .env.local.example and fill in the stack outputs." >&2
+  exit 1
+fi
+exec yarn -s dev:admin-queries

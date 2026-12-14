@@ -5,6 +5,7 @@ Software to manage a cleaning business. Make a booking, calendar, list of client
 The app is moving off AWS Amplify (see [meta/refactor-plan.md](meta/refactor-plan.md)). Until the cutover, **production still runs on the old Amplify app** (`amplify.yml`, `amplify/`): don't remove or change those yet.
 
 - [Run the front-end locally](#run-the-front-end-locally)
+- [Run the APIs locally](#run-the-apis-locally)
 - [Bootstrap an AWS account](#bootstrap-an-aws-account)
 - [Update the bootstrap stack](#update-the-bootstrap-stack)
 - [Configure a GitHub repo](#configure-a-github-repo)
@@ -40,6 +41,18 @@ VITE_ADMIN_QUERIES_URL=<AdminQueriesUrl output of wcleaner-<env>>
 The outputs are in the AWS console: **CloudFormation** → `wcleaner-<env>` → **Outputs**. Then `yarn start`.
 
 If one of these variables is missing the app stops at startup and says which. Everything works except file storage, which isn't migrated yet. The APIs accept `http://localhost:3000` as a CORS origin in `dev` only. `VITE_HOST=http://localhost:3000` is an allowed link origin for `dev` only (`AllowedRedirectOrigins` in `infra/params/dev.json`): the emails still link to the deployed front-end unless the request comes from localhost.
+
+### Run the APIs locally
+
+**Requires:** the environment's infra deployed, and an AWS profile that can read and write its table and manage its user pool (an admin profile works). Local runs use the real table and pool of that environment, so only point them at `dev`.
+
+```sh
+cp backend/functions/.env.local.example backend/functions/.env.local   # fill in the stack outputs
+./run-api             # http://localhost:4000
+./run-admin-queries   # http://localhost:4001
+```
+
+They reload on changes. Like the deployed APIs, they answer 401 without a valid access token of the pool's web client, and allow CORS from `CORS_ORIGIN`. To use them from the front-end, set `VITE_API_URL=http://localhost:4000/` and `VITE_ADMIN_QUERIES_URL=http://localhost:4001/` in the root `.env.local`, then sign in as usual.
 
 ## Bootstrap an AWS account
 

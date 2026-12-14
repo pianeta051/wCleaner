@@ -6,7 +6,9 @@
   "scripts": {
     "build": "node build.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "yarn --cwd ../.. vitest run backend/functions"
+    "test": "yarn --cwd ../.. vitest run backend/functions",
+    "dev:api": "tsx watch --env-file-if-exists=.env.local api/src/local.ts",
+    "dev:admin-queries": "tsx watch --env-file-if-exists=.env.local admin-queries/src/local.ts"
   },
   "devDependencies": {
     "@types/aws-lambda": "^8.10.145",
