@@ -124,7 +124,9 @@ export const deleteCustomerAddress = async (
   } catch (error) {
     if (isErrorResponse(error)) {
       if (error.response.status === 400) {
-        if (error.response.data?.error === "DELETING LAST ADDRESS") {
+        if (
+          error.response.data?.error === "The last address cannot be deleted"
+        ) {
           throw "DELETING_LAST_ADDRESS";
         }
         if (error.response.data?.error === "This address has pending jobs") {

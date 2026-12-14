@@ -34,6 +34,8 @@ USER_POOL_CLIENT_ID=$(stack_output UserPoolClientId)
 APP_URL=$(stack_output AppUrl)
 WEB_BUCKET=$(stack_output WebBucketName)
 DISTRIBUTION_ID=$(stack_output DistributionId)
+API_URL=$(stack_output ApiUrl)
+ADMIN_QUERIES_URL=$(stack_output AdminQueriesUrl)
 
 # Vite bakes the VITE_* variables into the build, and variables already in the
 # environment win over .env files, so a stray .env.local can't change these.
@@ -41,11 +43,8 @@ export VITE_SWITCH_TO_NEW_INFRA=true
 export VITE_COGNITO_USER_POOL_ID=$USER_POOL_ID
 export VITE_COGNITO_CLIENT_ID=$USER_POOL_CLIENT_ID
 export VITE_HOST=$APP_URL
-# The API and AdminQueries aren't deployed yet: these point at the reserved
-# .invalid TLD, which never resolves, so those screens fail fast. Replace them
-# with stack outputs in the API and AdminQueries slices.
-export VITE_API_URL=https://api.invalid/
-export VITE_ADMIN_QUERIES_URL=https://admin-queries.invalid/
+export VITE_API_URL=$API_URL
+export VITE_ADMIN_QUERIES_URL=$ADMIN_QUERIES_URL
 
 yarn install --frozen-lockfile
 yarn build:cd

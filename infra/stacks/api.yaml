@@ -1,0 +1,348 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  wCleaner API nested stack: the data API and AdminQueries, each a Lambda behind
+  an HTTP API that only accepts access tokens of the web client.
+
+Parameters:
+  Environment:
+    Type: String
+  TableName:
+    Type: String
+  TableArn:
+    Type: String
+  UserPoolId:
+    Type: String
+  UserPoolArn:
+    Type: String
+  UserPoolClientId:
+    Type: String
+  AppUrl:
+    Type: String
+    Description: Front-end origin allowed by CORS.
+  AllowedRedirectOrigins:
+    Type: String
+    Description: Comma-separated extra origins allowed by CORS (e.g. http://localhost:3000). Can be empty.
+
+Conditions:
+  HasExtraOrigins: !Not [!Equals [!Ref AllowedRedirectOrigins, ""]]
+
+Resources:
+  ApiLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/wcleaner-${Environment}-api
+      RetentionInDays: 30
+      Tags:
+        - Key: wcleaner:environment
+          Value: !Ref Environment
+  ApiRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub wcleaner-${Environment}-api
+      Path: /wcleaner-lambda/
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: logs
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource: !Sub ${ApiLogGroup.Arn}:*
+        - PolicyName: table
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - dynamodb:GetItem
+                  - dynamodb:BatchGetItem
+                  - dynamodb:PutItem
+                  - dynamodb:UpdateItem
+                  - dynamodb:DeleteItem
+                  - dynamodb:ConditionCheckItem
+                  - dynamodb:Query
+                  - dynamodb:Scan
+                Resource:
+                  - !Ref TableArn
+                  - !Sub ${TableArn}/index/*
+        - PolicyName: users
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: cognito-idp:AdminGetUser
+                Resource: !Ref UserPoolArn
+      Tags:
+        - Key: wcleaner:environment
+          Value: !Ref Environment
+  ApiFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub wcleaner-${Environment}-api
+      Runtime: nodejs24.x
+      Architectures: [arm64]
+      Handler: index.handler
+      MemorySize: 256
+      # HTTP APIs give up on the integration after 30 s.
+      Timeout: 25
+      Role: !GetAtt ApiRole.Arn
+      Code: ../../.build/functions/api
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref TableName
+          USER_POOL_ID: !Ref UserPoolId
+      LoggingConfig:
+        LogGroup: !Ref ApiLogGroup
+      Tags:
+        - Key: wcleaner:environment
+          Value: !Ref Environment
+
+  AdminQueriesLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/wcleaner-${Environment}-admin-queries
+      RetentionInDays: 30
+      Tags:
+        - Key: wcleaner:environment
+          Value: !Ref Environment
+  AdminQueriesRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub wcleaner-${Environment}-admin-queries
+      Path: /wcleaner-lambda/
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: logs
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource: !Sub ${AdminQueriesLogGroup.Arn}:*
+        - PolicyName: users
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - cognito-idp:AdminAddUserToGroup
+                  - cognito-idp:AdminRemoveUserFromGroup
+                  - cognito-idp:AdminCreateUser
+                  - cognito-idp:AdminDeleteUser
+                  - cognito-idp:AdminListGroupsForUser
+                  - cognito-idp:AdminUpdateUserAttributes
+                  - cognito-idp:AdminSetUserPassword
+                  - cognito-idp:ListUsers
+                Resource: !Ref UserPoolArn
+      Tags:
+        - Key: wcleaner:environment
+          Value: !Ref Environment
+  AdminQueriesFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub wcleaner-${Environment}-admin-queries
+      Runtime: nodejs24.x
+      Architectures: [arm64]
+      Handler: index.handler
+      MemorySize: 256
+      Timeout: 25
+      Role: !GetAtt AdminQueriesRole.Arn
+      Code: ../../.build/functions/admin-queries
+      Environment:
+        Variables:
+          USER_POOL_ID: !Ref UserPoolId
+      LoggingConfig:
+        LogGroup: !Ref AdminQueriesLogGroup
+      Tags:
+        - Key: wcleaner:environment
+          Value: !Ref Environment
+
+  Api:
+    Type: AWS::ApiGatewayV2::Api
+    Properties:
+      Name: !Sub wcleaner-${Environment}-api
+      ProtocolType: HTTP
+      CorsConfiguration:
+        AllowOrigins: !If
+          - HasExtraOrigins
+          - !Split [",", !Sub "${AppUrl},${AllowedRedirectOrigins}"]
+          - [!Ref AppUrl]
+        AllowHeaders: [authorization, content-type]
+        AllowMethods: [GET, POST, PUT, DELETE, OPTIONS]
+        MaxAge: 3600
+      Tags:
+        wcleaner:environment: !Ref Environment
+  ApiAuthorizer:
+    Type: AWS::ApiGatewayV2::Authorizer
+    Properties:
+      ApiId: !Ref Api
+      Name: cognito
+      AuthorizerType: JWT
+      IdentitySource: [$request.header.Authorization]
+      JwtConfiguration:
+        Issuer: !Sub https://cognito-idp.${AWS::Region}.amazonaws.com/${UserPoolId}
+        # Access tokens have no aud; API Gateway checks client_id against this.
+        Audience: [!Ref UserPoolClientId]
+  ApiIntegration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref Api
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !GetAtt ApiFunction.Arn
+      PayloadFormatVersion: "2.0"
+  ApiRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Api
+      RouteKey: ANY /{proxy+}
+      AuthorizationType: JWT
+      AuthorizerId: !Ref ApiAuthorizer
+      Target: !Sub integrations/${ApiIntegration}
+  # Preflights carry no token, so they need a route without the authorizer.
+  ApiPreflightRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Api
+      RouteKey: OPTIONS /{proxy+}
+      AuthorizationType: NONE
+      Target: !Sub integrations/${ApiIntegration}
+  ApiAccessLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/apigateway/wcleaner-${Environment}-api
+      RetentionInDays: 7
+      Tags:
+        - Key: wcleaner:environment
+          Value: !Ref Environment
+  ApiStage:
+    Type: AWS::ApiGatewayV2::Stage
+    Properties:
+      ApiId: !Ref Api
+      StageName: $default
+      AutoDeploy: true
+      AccessLogSettings:
+        DestinationArn: !GetAtt ApiAccessLogGroup.Arn
+        Format: >-
+          {"requestId":"$context.requestId","ip":"$context.identity.sourceIp",
+          "requestTime":"$context.requestTime","routeKey":"$context.routeKey",
+          "path":"$context.path","status":"$context.status",
+          "responseLength":"$context.responseLength",
+          "latency":"$context.integrationLatency",
+          "integrationError":"$context.integrationErrorMessage",
+          "authorizerError":"$context.authorizer.error",
+          "sub":"$context.authorizer.claims.sub"}
+      Tags:
+        wcleaner:environment: !Ref Environment
+  ApiInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !GetAtt ApiFunction.Arn
+      Action: lambda:InvokeFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${Api}/*
+
+  AdminQueriesApi:
+    Type: AWS::ApiGatewayV2::Api
+    Properties:
+      Name: !Sub wcleaner-${Environment}-admin-queries
+      ProtocolType: HTTP
+      CorsConfiguration:
+        AllowOrigins: !If
+          - HasExtraOrigins
+          - !Split [",", !Sub "${AppUrl},${AllowedRedirectOrigins}"]
+          - [!Ref AppUrl]
+        AllowHeaders: [authorization, content-type]
+        AllowMethods: [GET, POST, PUT, DELETE, OPTIONS]
+        MaxAge: 3600
+      Tags:
+        wcleaner:environment: !Ref Environment
+  AdminQueriesAuthorizer:
+    Type: AWS::ApiGatewayV2::Authorizer
+    Properties:
+      ApiId: !Ref AdminQueriesApi
+      Name: cognito
+      AuthorizerType: JWT
+      IdentitySource: [$request.header.Authorization]
+      JwtConfiguration:
+        Issuer: !Sub https://cognito-idp.${AWS::Region}.amazonaws.com/${UserPoolId}
+        Audience: [!Ref UserPoolClientId]
+  AdminQueriesIntegration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref AdminQueriesApi
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !GetAtt AdminQueriesFunction.Arn
+      PayloadFormatVersion: "2.0"
+  AdminQueriesRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref AdminQueriesApi
+      RouteKey: ANY /{proxy+}
+      AuthorizationType: JWT
+      AuthorizerId: !Ref AdminQueriesAuthorizer
+      Target: !Sub integrations/${AdminQueriesIntegration}
+  # Preflights carry no token, so they need a route without the authorizer.
+  AdminQueriesPreflightRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref AdminQueriesApi
+      RouteKey: OPTIONS /{proxy+}
+      AuthorizationType: NONE
+      Target: !Sub integrations/${AdminQueriesIntegration}
+  AdminQueriesAccessLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/apigateway/wcleaner-${Environment}-admin-queries
+      RetentionInDays: 7
+      Tags:
+        - Key: wcleaner:environment
+          Value: !Ref Environment
+  AdminQueriesStage:
+    Type: AWS::ApiGatewayV2::Stage
+    Properties:
+      ApiId: !Ref AdminQueriesApi
+      StageName: $default
+      AutoDeploy: true
+      AccessLogSettings:
+        DestinationArn: !GetAtt AdminQueriesAccessLogGroup.Arn
+        Format: >-
+          {"requestId":"$context.requestId","ip":"$context.identity.sourceIp",
+          "requestTime":"$context.requestTime","routeKey":"$context.routeKey",
+          "path":"$context.path","status":"$context.status",
+          "responseLength":"$context.responseLength",
+          "latency":"$context.integrationLatency",
+          "integrationError":"$context.integrationErrorMessage",
+          "authorizerError":"$context.authorizer.error",
+          "sub":"$context.authorizer.claims.sub"}
+      Tags:
+        wcleaner:environment: !Ref Environment
+  AdminQueriesInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !GetAtt AdminQueriesFunction.Arn
+      Action: lambda:InvokeFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${AdminQueriesApi}/*
+
+Outputs:
+  ApiUrl:
+    Value: !Sub ${Api.ApiEndpoint}/
+  AdminQueriesUrl:
+    Value: !Sub ${AdminQueriesApi.ApiEndpoint}/

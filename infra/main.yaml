@@ -11,7 +11,7 @@ Parameters:
     Description: Label used in resource names, tags and outputs. Nothing branches on it.
   AllowedRedirectOrigins:
     Type: String
-    Description: Comma-separated extra origins the auth emails may link to. Can be empty.
+    Description: Comma-separated extra origins the auth emails may link to and the APIs accept (CORS). Can be empty.
 
 Resources:
   DataStack:
@@ -36,6 +36,19 @@ Resources:
         AppUrl: !GetAtt HostingStack.Outputs.AppUrl
         AllowedRedirectOrigins: !Ref AllowedRedirectOrigins
         FilesBucketArn: !GetAtt DataStack.Outputs.FilesBucketArn
+  ApiStack:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: stacks/api.yaml
+      Parameters:
+        Environment: !Ref Environment
+        TableName: !GetAtt DataStack.Outputs.TableName
+        TableArn: !GetAtt DataStack.Outputs.TableArn
+        UserPoolId: !GetAtt AuthStack.Outputs.UserPoolId
+        UserPoolArn: !GetAtt AuthStack.Outputs.UserPoolArn
+        UserPoolClientId: !GetAtt AuthStack.Outputs.UserPoolClientId
+        AppUrl: !GetAtt HostingStack.Outputs.AppUrl
+        AllowedRedirectOrigins: !Ref AllowedRedirectOrigins
 
 Outputs:
   TableName:
@@ -62,3 +75,7 @@ Outputs:
     Value: !GetAtt HostingStack.Outputs.DistributionId
   AppUrl:
     Value: !GetAtt HostingStack.Outputs.AppUrl
+  ApiUrl:
+    Value: !GetAtt ApiStack.Outputs.ApiUrl
+  AdminQueriesUrl:
+    Value: !GetAtt ApiStack.Outputs.AdminQueriesUrl

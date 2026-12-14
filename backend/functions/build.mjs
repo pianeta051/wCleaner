@@ -4,7 +4,7 @@ import { build } from "esbuild";
 import { rmSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-const FUNCTIONS = ["custom-message"];
+const FUNCTIONS = ["custom-message", "admin-queries", "api"];
 
 const outRoot = fileURLToPath(
   new URL("../../.build/functions/", import.meta.url)

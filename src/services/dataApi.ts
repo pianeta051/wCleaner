@@ -6,37 +6,10 @@ import {
 } from "aws-amplify/api";
 
 import { DocumentType } from "@aws-amplify/core/internals/utils";
+import { createApiFetch } from "./apiFetch";
 
-export const API_URL = import.meta.env.VITE_API_URL as string | undefined;
-// export const API_URL = undefined;
-export const localFetch = async (
-  method: string,
-  path: string,
-  {
-    queryParams,
-    body,
-  }: {
-    queryParams?: { [param: string]: string | undefined | number | boolean };
-    body?: unknown;
-  } = {}
-) => {
-  const url = new URL(path, API_URL);
-  if (queryParams) {
-    for (const [key, value] of Object.entries(queryParams)) {
-      if (value !== undefined) url.searchParams.set(key, String(value));
-    }
-  }
-  const res = await fetch(url, {
-    method,
-    headers: body ? { "Content-Type": "application/json" } : undefined,
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  if (!res.ok) {
-    const body = await res.json();
-    throw { response: { status: res.status, data: { error: body.error } } };
-  }
-  return res.json();
-};
+export const API_URL = import.meta.env.VITE_API_URL;
+const localFetch = API_URL ? createApiFetch(API_URL) : undefined;
 
 const sanitizeQueryParams = (params: {
   [param: string]: string | undefined | number | boolean;
@@ -55,7 +28,8 @@ export const get = async (
   queryParams: { [param: string]: string | undefined | number | boolean } = {}
 ) => {
   const sanitizedParams = sanitizeQueryParams(queryParams);
-  if (API_URL) return localFetch("GET", path, { queryParams: sanitizedParams });
+  if (localFetch)
+    return localFetch("GET", path, { queryParams: sanitizedParams });
   const restOperation = amplifyGet({
     apiName: "wCleanerApi",
     path,
@@ -68,7 +42,7 @@ export const post = async (
   path: string,
   body: FormData | DocumentType | undefined
 ) => {
-  if (API_URL) return localFetch("POST", path, { body });
+  if (localFetch) return localFetch("POST", path, { body });
   const restOperation = amplifyPost({
     apiName: "wCleanerApi",
     path,
@@ -78,7 +52,7 @@ export const post = async (
 };
 
 export const remove = async (path: string) => {
-  if (API_URL) return localFetch("DELETE", path);
+  if (localFetch) return localFetch("DELETE", path);
   const restOperation = amplifyDelete({
     apiName: "wCleanerApi",
     path,
@@ -90,7 +64,7 @@ export const put = async (
   path: string,
   body: FormData | DocumentType | undefined
 ) => {
-  if (API_URL) return localFetch("PUT", path, { body });
+  if (localFetch) return localFetch("PUT", path, { body });
   const restOperation = amplifyPut({
     apiName: "wCleanerApi",
     path,

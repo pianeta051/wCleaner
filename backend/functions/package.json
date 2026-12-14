@@ -5,12 +5,28 @@
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "yarn --cwd ../.. vitest run backend/functions",
+    "dev:api": "tsx watch --env-file-if-exists=.env.local api/src/local.ts",
+    "dev:admin-queries": "tsx watch --env-file-if-exists=.env.local admin-queries/src/local.ts"
   },
   "devDependencies": {
     "@types/aws-lambda": "^8.10.145",
+    "@types/express": "^5.0.6",
     "@types/node": "^24.0.0",
+    "@types/supertest": "^7.2.1",
+    "aws-sdk-client-mock": "^4.1.0",
     "esbuild": "^0.25.0",
+    "supertest": "^7.3.2",
+    "tsx": "^4.23.15",
     "typescript": "^5.2.2"
+  },
+  "dependencies": {
+    "@aws-sdk/client-cognito-identity-provider": "^3.1181.0",
+    "@aws-sdk/client-dynamodb": "^3.1181.0",
+    "@codegenie/serverless-express": "^5.0.0",
+    "aws-jwt-verify": "^5.2.1",
+    "dayjs": "^1.11.23",
+    "express": "^5"
   }
 }

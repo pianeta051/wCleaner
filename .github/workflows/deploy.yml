@@ -1,4 +1,4 @@
-name: Deploy infra
+name: Deploy
 
 on:
   workflow_dispatch:
@@ -31,10 +31,12 @@ jobs:
       - name: Check params files
         run: infra/scripts/check-params.sh
 
-      - name: Typecheck functions
+      - name: Check functions
         run: |
+          yarn install --frozen-lockfile
           yarn --cwd backend/functions install --frozen-lockfile
           yarn --cwd backend/functions typecheck
+          yarn --cwd backend/functions test
 
       - uses: aws-actions/configure-aws-credentials@v6
         with:

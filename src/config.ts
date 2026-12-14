@@ -24,12 +24,18 @@ export const readConfig = (env: Env): Config => {
   const userPoolId = env.VITE_COGNITO_USER_POOL_ID;
   const clientId = env.VITE_COGNITO_CLIENT_ID;
   const missing = [
-    !userPoolId && "VITE_COGNITO_USER_POOL_ID",
-    !clientId && "VITE_COGNITO_CLIENT_ID",
-  ].filter(Boolean);
-  if (!userPoolId || !clientId) {
+    "VITE_COGNITO_USER_POOL_ID",
+    "VITE_COGNITO_CLIENT_ID",
+    "VITE_API_URL",
+    "VITE_ADMIN_QUERIES_URL",
+  ].filter((name) => !env[name]);
+  if (!userPoolId || !clientId || missing.length) {
+    const names =
+      missing.length > 1
+        ? `${missing.slice(0, -1).join(", ")} and ${missing.at(-1)}`
+        : missing[0];
     throw new Error(
-      `VITE_SWITCH_TO_NEW_INFRA is true, but ${missing.join(" and ")} ${
+      `VITE_SWITCH_TO_NEW_INFRA is true, but ${names} ${
         missing.length > 1 ? "are" : "is"
       } not set.`
     );

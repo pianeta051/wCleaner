@@ -5,6 +5,7 @@ Software to manage a cleaning business. Make a booking, calendar, list of client
 The app is moving off AWS Amplify (see [meta/refactor-plan.md](meta/refactor-plan.md)). Until the cutover, **production still runs on the old Amplify app** (`amplify.yml`, `amplify/`): don't remove or change those yet.
 
 - [Run the front-end locally](#run-the-front-end-locally)
+- [Run the APIs locally](#run-the-apis-locally)
 - [Bootstrap an AWS account](#bootstrap-an-aws-account)
 - [Update the bootstrap stack](#update-the-bootstrap-stack)
 - [Configure a GitHub repo](#configure-a-github-repo)
@@ -33,13 +34,25 @@ VITE_SWITCH_TO_NEW_INFRA=true
 VITE_COGNITO_USER_POOL_ID=<UserPoolId output of wcleaner-<env>>
 VITE_COGNITO_CLIENT_ID=<UserPoolClientId output of wcleaner-<env>>
 VITE_HOST=http://localhost:3000
-VITE_API_URL=https://api.invalid/
-VITE_ADMIN_QUERIES_URL=https://admin-queries.invalid/
+VITE_API_URL=<ApiUrl output of wcleaner-<env>>
+VITE_ADMIN_QUERIES_URL=<AdminQueriesUrl output of wcleaner-<env>>
 ```
 
-The two outputs are in the AWS console: **CloudFormation** → `wcleaner-<env>` → **Outputs**. Then `yarn start`.
+The outputs are in the AWS console: **CloudFormation** → `wcleaner-<env>` → **Outputs**. Then `yarn start`.
 
-If one of the pool variables is missing the app stops at startup and says which. Sign-in, sign-out, forgot password and the profile work. The data API, AdminQueries and file storage aren't deployed yet, so the screens that use them show errors: the two `.invalid` URLs are on purpose. `VITE_HOST=http://localhost:3000` is an allowed link origin for `dev` only (`AllowedRedirectOrigins` in `infra/params/dev.json`): the emails still link to the deployed front-end unless the request comes from localhost.
+If one of these variables is missing the app stops at startup and says which. Everything works except file storage, which isn't migrated yet. The APIs accept `http://localhost:3000` as a CORS origin in `dev` only. `VITE_HOST=http://localhost:3000` is an allowed link origin for `dev` only (`AllowedRedirectOrigins` in `infra/params/dev.json`): the emails still link to the deployed front-end unless the request comes from localhost.
+
+### Run the APIs locally
+
+**Requires:** the environment's infra deployed, and an AWS profile that can read and write its table and manage its user pool (an admin profile works). Local runs use the real table and pool of that environment, so only point them at `dev`.
+
+```sh
+cp backend/functions/.env.local.example backend/functions/.env.local   # fill in the stack outputs
+./run-api             # http://localhost:4000
+./run-admin-queries   # http://localhost:4001
+```
+
+They reload on changes. Like the deployed APIs, they answer 401 without a valid access token of the pool's web client, and allow CORS from `CORS_ORIGIN`. To use them from the front-end, set `VITE_API_URL=http://localhost:4000/` and `VITE_ADMIN_QUERIES_URL=http://localhost:4001/` in the root `.env.local`, then sign in as usual.
 
 ## Bootstrap an AWS account
 
@@ -79,7 +92,7 @@ If one of the pool variables is missing the app stops at startup and says which.
 
 ## Update the bootstrap stack
 
-**When:** `infra/bootstrap.yaml` changed (e.g. the execution role needs a new permission), or a repo has to be added to or removed from the account. Admin only: CI can't change this stack.
+**When:** `infra/bootstrap.yaml` changed (e.g. the execution role needs a new permission), or a repo has to be added to or removed from the account. Admin only: CI can't change this stack. Do it **before** merging the change that needs the new permission: the merge triggers a deploy, which fails with `AccessDenied` until the bootstrap is updated.
 
 1. Pull the latest `main`. To change the repos, edit `GITHUB_REPOS` in `infra/bootstrap.env` (it's the full list, not just the new ones).
 2. Do [step 2 above](#bootstrap-an-aws-account) and run `infra/scripts/deploy-bootstrap.sh` again. If nothing changed it says `No changes to deploy`.
@@ -118,7 +131,7 @@ If one of the pool variables is missing the app stops at startup and says which.
 
 4. Create the environments. **Settings** → **Environments** (left sidebar) → **New environment** → name it `dev` → **Configure environment**. You don't need to change anything on the next page. Go back and do the same for `prod`.
 
-5. Check it works. Open the **Actions** tab, pick **Deploy infra** in the left sidebar, then the **Run workflow** dropdown on the right → branch `main` → **Run workflow**. Refresh and click the new run to follow it. It should go green, and the **Deploy** step should end with `Successfully created/updated stack - wcleaner-dev` (or `No changes to deploy`).
+5. Check it works. Open the **Actions** tab, pick **Deploy** in the left sidebar, then the **Run workflow** dropdown on the right → branch `main` → **Run workflow**. Refresh and click the new run to follow it. It should go green, and the **Deploy infra** step should end with `Successfully created/updated stack - wcleaner-dev` (or `No changes to deploy`).
 
 To deploy an environment to a different account, set `AWS_ROLE_ARN` (and `AWS_REGION`) as variables on that environment instead of on the repo: **Settings** → **Environments** → click the environment → **Environment variables** → **Add environment variable**.
 
@@ -126,9 +139,9 @@ To deploy an environment to a different account, set `AWS_ROLE_ARN` (and `AWS_RE
 
 ### From GitHub Actions (normal way)
 
-**When:** automatically on every push to `main`, or by hand from Actions → **Deploy infra** → Run workflow. It only deploys `dev` for now.
+**When:** automatically on every push to `main`, or by hand from Actions → **Deploy** → Run workflow. It only deploys `dev` for now.
 
-A run has two steps: **Deploy** (the infra) and **Deploy front-end** ([below](#deploy-the-front-end)). The first ends with `Successfully created/updated stack - wcleaner-dev` (or `No changes to deploy`) and the stack outputs; the second with `Front-end published: <AppUrl>`.
+A run first checks the params files and the Lambda code (typecheck and tests), then has two deploy steps: **Deploy infra** and **Deploy front-end** ([below](#deploy-the-front-end)). The first ends with `Successfully created/updated stack - wcleaner-dev` (or `No changes to deploy`) and the stack outputs; the second with `Front-end published: <AppUrl>`.
 
 ### Locally
 
@@ -147,7 +160,7 @@ infra/scripts/deploy.sh <env>   # dev or prod
 
 The script prints the account and region first: Ctrl-C if they're wrong. It's safe to re-run with no changes.
 
-This deploys the infra only. To publish the front-end too, see [Deploy the front-end](#deploy-the-front-end).
+This deploys the infra only, including the Lambdas and the two HTTP APIs (their URLs are the `ApiUrl` and `AdminQueriesUrl` outputs). To publish the front-end too, see [Deploy the front-end](#deploy-the-front-end).
 
 ## Deploy the front-end
 
@@ -155,12 +168,12 @@ This deploys the infra only. To publish the front-end too, see [Deploy the front
 
 The front-end is a static build served from a private S3 bucket through CloudFront. `infra/scripts/deploy-frontend.sh <env>` is the only way to publish it:
 
-1. Reads `UserPoolId`, `UserPoolClientId`, `AppUrl`, `WebBucketName` and `DistributionId` from the `wcleaner-<env>` outputs (and stops with "Deploy the infra first" if one is missing).
+1. Reads `UserPoolId`, `UserPoolClientId`, `AppUrl`, `ApiUrl`, `AdminQueriesUrl`, `WebBucketName` and `DistributionId` from the `wcleaner-<env>` outputs (and stops with "Deploy the infra first" if one is missing).
 2. Builds the app with `VITE_SWITCH_TO_NEW_INFRA=true` and those values (see [Against our own Cognito pool](#against-our-own-cognito-pool-no-amplify)), so the build talks to this environment's pool.
 3. Uploads `build/` to the web bucket: the hashed files in `assets/` first, cached for a year; everything else (`index.html`, ...) with `no-cache`, deleting what's gone. Old `assets/` files are left on purpose, so a tab still open on the previous build keeps working.
 4. Invalidates the CloudFront cache (`/*`) and prints the URL. The invalidation takes a few minutes; the new version can take that long to show up.
 
-**`AppUrl`** is the front-end's URL: `https://<something>.cloudfront.net`, an output of `wcleaner-<env>` (`aws cloudformation describe-stacks --stack-name wcleaner-<env> --query "Stacks[0].Outputs[?OutputKey=='AppUrl'].OutputValue" --output text`). It is **not** a parameter: the stack creates the CloudFront distribution and passes its URL to the auth stack, so the links in the invitation and password reset emails point at the front-end that uses that pool. There's no custom domain yet (`w-cleaner.com` still points at Amplify). Until the API and AdminQueries are deployed, the screens that use them show errors.
+**`AppUrl`** is the front-end's URL: `https://<something>.cloudfront.net`, an output of `wcleaner-<env>` (`aws cloudformation describe-stacks --stack-name wcleaner-<env> --query "Stacks[0].Outputs[?OutputKey=='AppUrl'].OutputValue" --output text`). It is **not** a parameter: the stack creates the CloudFront distribution and passes its URL to the auth stack, so the links in the invitation and password reset emails point at the front-end that uses that pool. There's no custom domain yet (`w-cleaner.com` still points at Amplify).
 
 **Locally** (same requirements as [deploying locally](#locally), and permissions to upload to the web bucket and invalidate the distribution, which the deployer role has):
 
