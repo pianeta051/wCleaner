@@ -161,13 +161,13 @@ Deleting the GitHub environment stops deploying it but leaves its stack in AWS.
 
 ### Custom domain
 
-With a `DOMAIN_NAME` variable (e.g. `w-cleaner.com`), each environment is served at `https://<env>.<DOMAIN_NAME>`: `dev.w-cleaner.com`, `evil-corp.w-cleaner.com`, ... Set it once as a **repository** variable ([Configure a GitHub repo](#configure-a-github-repo), step 3) and every environment uses it; an environment variable of the same name overrides it. Without it, environments use their `https://<something>.cloudfront.net` URL.
+With a `DOMAIN_NAME` variable (e.g. `w-cleaner.com`), each environment is served at `https://<env>.<DOMAIN_NAME>` (`dev.w-cleaner.com`, `evil-corp.w-cleaner.com`, ...), with its APIs at `https://api.<env>.<DOMAIN_NAME>` and `https://admin.<env>.<DOMAIN_NAME>` (AdminQueries). Set it once as a **repository** variable ([Configure a GitHub repo](#configure-a-github-repo), step 3) and every environment uses it; an environment variable of the same name overrides it. Without it, environments use their `https://<something>.cloudfront.net` URL.
 
 **Requires:** a public Route 53 hosted zone for exactly that domain, in the account the environments deploy to.
 
-On each deploy `deploy.sh` finds the zone, then deploys `wcleaner-<env>-certificate` to **us-east-1** (CloudFront only takes certificates from there, whatever the region of the rest): an ACM certificate for `<env>.<DOMAIN_NAME>`, validated through a DNS record it adds to the zone. The first time, that waits for the certificate to be issued, usually a few minutes. Then `wcleaner-<env>` puts the name on the CloudFront distribution and adds the `A`/`AAAA` records. `AppUrl`, and with it the email links, CORS and the front-end build, switches to the new URL.
+On each deploy `deploy.sh` finds the zone, then deploys `wcleaner-<env>-certificate` to **us-east-1** (CloudFront only takes certificates from there, whatever the region of the rest): an ACM certificate for `<env>.<DOMAIN_NAME>`, validated through a DNS record it adds to the zone. The first time, that waits for the certificate to be issued, usually a few minutes. Then `wcleaner-<env>` puts the name on the CloudFront distribution and adds the `A`/`AAAA` records. The API stack does the same for the two APIs, with its own certificate for `api.` and `admin.` (regional API domains take one from their own region, so it lives in the stack). `AppUrl`, `ApiUrl` and `AdminQueriesUrl`, and with them the email links, CORS and the front-end build, switch to the new URLs. The APIs' `execute-api` URLs keep working too.
 
-- If the zone already has a record for `<env>.<DOMAIN_NAME>` (Amplify may have made some), or another CloudFront distribution uses that name, the deploy fails: remove the old one first.
+- If the zone already has a record for one of the three names (Amplify may have made some), or another CloudFront distribution uses that name, the deploy fails: remove the old one first.
 - Removing the domain later puts the environment back on its `cloudfront.net` URL; `wcleaner-<env>-certificate` stays in us-east-1 until an admin deletes it.
 
 ## Deploy an environment

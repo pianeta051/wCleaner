@@ -309,8 +309,9 @@ Resources:
                   - cloudfront:UpdateOriginAccessControl
                   - cloudfront:DeleteOriginAccessControl
                 Resource: !Sub arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:origin-access-control/*
-        # Custom domains: the us-east-1 certificate (wcleaner-<env>-certificate)
-        # and the DNS records, validation ones included.
+        # Custom domains: the certificates (the front-end's in us-east-1, in
+        # wcleaner-<env>-certificate; the APIs' in the stack's region) and the DNS
+        # records, validation ones included.
         - PolicyName: domains
           PolicyDocument:
             Version: "2012-10-17"
@@ -331,7 +332,7 @@ Resources:
                   - acm:DeleteCertificate
                   - acm:ListTagsForCertificate
                   - acm:RemoveTagsFromCertificate
-                Resource: !Sub arn:${AWS::Partition}:acm:us-east-1:${AWS::AccountId}:certificate/*
+                Resource: !Sub arn:${AWS::Partition}:acm:*:${AWS::AccountId}:certificate/*
                 Condition:
                   "Null":
                     aws:ResourceTag/wcleaner:environment: "false"
@@ -554,6 +555,19 @@ Resources:
                   - !Sub arn:${AWS::Partition}:apigateway:${AWS::Region}::/apis
                   - !Sub arn:${AWS::Partition}:apigateway:${AWS::Region}::/apis/*
                   - !Sub arn:${AWS::Partition}:apigateway:${AWS::Region}::/tags/*
+              # Custom domains of the APIs (api.<env>.<domain>, admin.<env>.<domain>)
+              # and their API mappings.
+              - Sid: ApiDomainNames
+                Effect: Allow
+                Action:
+                  - apigateway:GET
+                  - apigateway:POST
+                  - apigateway:PATCH
+                  - apigateway:DELETE
+                Resource:
+                  - !Sub arn:${AWS::Partition}:apigateway:${AWS::Region}::/domainnames
+                  - !Sub arn:${AWS::Partition}:apigateway:${AWS::Region}::/domainnames/api.*
+                  - !Sub arn:${AWS::Partition}:apigateway:${AWS::Region}::/domainnames/admin.*
               - Sid: ApiLogGroups
                 Effect: Allow
                 Action:

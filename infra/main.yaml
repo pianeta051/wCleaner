@@ -22,7 +22,9 @@ Parameters:
     AllowedPattern: "^$|^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$"
     Description: >-
       Parent domain (e.g. example.com). Set, the front-end is served at
-      https://<Environment>.<DomainName>; empty, at its *.cloudfront.net URL.
+      https://<Environment>.<DomainName> and the APIs at
+      https://api.<Environment>.<DomainName> and
+      https://admin.<Environment>.<DomainName>; empty, at their AWS URLs.
       Needs a public Route 53 hosted zone for it in this account.
   # Both filled in by deploy.sh when DomainName is set.
   HostedZoneId:
@@ -82,6 +84,8 @@ Resources:
         UserPoolClientId: !GetAtt AuthStack.Outputs.UserPoolClientId
         AppUrl: !GetAtt HostingStack.Outputs.AppUrl
         AllowedRedirectOrigins: !Ref AllowedRedirectOrigins
+        DomainName: !Ref DomainName
+        HostedZoneId: !Ref HostedZoneId
 
 Outputs:
   TableName:
