@@ -316,26 +316,22 @@ Resources:
           PolicyDocument:
             Version: "2012-10-17"
             Statement:
+              # CloudFormation requests a certificate untagged and tags it after, so
+              # unlike other resources these can't be conditioned on the
+              # wcleaner:environment tag.
               - Sid: RequestCertificates
                 Effect: Allow
-                Action:
-                  - acm:RequestCertificate
-                  - acm:AddTagsToCertificate
+                Action: acm:RequestCertificate
                 Resource: "*"
-                Condition:
-                  "Null":
-                    aws:RequestTag/wcleaner:environment: "false"
               - Sid: Certificates
                 Effect: Allow
                 Action:
                   - acm:DescribeCertificate
                   - acm:DeleteCertificate
+                  - acm:AddTagsToCertificate
                   - acm:ListTagsForCertificate
                   - acm:RemoveTagsFromCertificate
                 Resource: !Sub arn:${AWS::Partition}:acm:*:${AWS::AccountId}:certificate/*
-                Condition:
-                  "Null":
-                    aws:ResourceTag/wcleaner:environment: "false"
               - Sid: ListCertificates
                 Effect: Allow
                 Action: acm:ListCertificates
