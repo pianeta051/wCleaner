@@ -1,22 +1,47 @@
 name: Deploy
 
+# Every GitHub environment of the repo is a deployable copy of the app. On a
+# push, each one is deployed if its DEPLOY_ON variable matches: "main" for pushes
+# to main, "tag" for tag pushes; unset means only by hand (Run workflow).
 on:
-  workflow_dispatch:
   push:
     branches: [main]
+    tags: ["**"]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment to deploy
+        type: environment
+        required: true
 
 permissions:
-  id-token: write
   contents: read
 
 jobs:
-  deploy-dev:
+  plan:
     runs-on: ubuntu-latest
-    environment: dev
-    # Two runs deploying the same stack at once would fight over it.
-    concurrency:
-      group: deploy-dev
-      cancel-in-progress: false
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      environments: ${{ steps.list.outputs.environments }}
+    steps:
+      - id: list
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHOSEN: ${{ inputs.environment }}
+        run: |
+          if [ -n "$CHOSEN" ]; then
+            environments=$(jq -cn --arg env "$CHOSEN" '[$env]')
+          else
+            environments=$(gh api --paginate "repos/$GITHUB_REPOSITORY/environments" \
+              --jq '.environments[].name' | jq -Rsc 'split("\n") | map(select(. != ""))')
+          fi
+          echo "Candidates: $environments"
+          echo "environments=$environments" >>"$GITHUB_OUTPUT"
+
+  test:
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
 
@@ -28,9 +53,6 @@ jobs:
             backend/functions/yarn.lock
             yarn.lock
 
-      - name: Check params files
-        run: infra/scripts/check-params.sh
-
       - name: Check functions
         run: |
           yarn install --frozen-lockfile
@@ -38,13 +60,17 @@ jobs:
           yarn --cwd backend/functions typecheck
           yarn --cwd backend/functions test
 
-      - uses: aws-actions/configure-aws-credentials@v6
-        with:
-          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
-          aws-region: ${{ vars.AWS_REGION }}
-
-      - name: Deploy infra
-        run: infra/scripts/deploy.sh dev
-
-      - name: Deploy front-end
-        run: infra/scripts/deploy-frontend.sh dev
+  deploy:
+    needs: [plan, test]
+    if: needs.plan.outputs.environments != '[]'
+    strategy:
+      # One client's failed deploy mustn't cancel the others.
+      fail-fast: false
+      matrix:
+        environment: ${{ fromJSON(needs.plan.outputs.environments) }}
+    permissions:
+      id-token: write
+      contents: read
+    uses: ./.github/workflows/deploy-environment.yml
+    with:
+      environment: ${{ matrix.environment }}

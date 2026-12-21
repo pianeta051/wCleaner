@@ -1,0 +1,79 @@
+name: "Deploy: one environment (called by Deploy)"
+
+# Deploys one GitHub environment, if its DEPLOY_ON variable matches the event
+# that started the run (always, when run by hand). Called by deploy.yml.
+on:
+  workflow_call:
+    inputs:
+      environment:
+        type: string
+        required: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    # Only reads the environment's variables, so no deployment is recorded.
+    environment:
+      name: ${{ inputs.environment }}
+      deployment: false
+    outputs:
+      deploy: ${{ steps.check.outputs.deploy }}
+    steps:
+      - id: check
+        env:
+          ENVIRONMENT: ${{ inputs.environment }}
+          DEPLOY_ON: ${{ vars.DEPLOY_ON }}
+        run: |
+          case "$DEPLOY_ON" in
+            main | tag | "") ;;
+            *)
+              echo "::error::DEPLOY_ON of $ENVIRONMENT is \"$DEPLOY_ON\": it must be main, tag or not set"
+              exit 1
+              ;;
+          esac
+          case "$GITHUB_EVENT_NAME:$GITHUB_REF" in
+            workflow_dispatch:*) deploy=true ;;
+            push:refs/heads/main) [ "$DEPLOY_ON" = main ] && deploy=true || deploy=false ;;
+            push:refs/tags/*) [ "$DEPLOY_ON" = tag ] && deploy=true || deploy=false ;;
+            *) deploy=false ;;
+          esac
+          echo "$ENVIRONMENT (DEPLOY_ON=${DEPLOY_ON:-not set}) on $GITHUB_EVENT_NAME $GITHUB_REF: deploy=$deploy"
+          echo "deploy=$deploy" >>"$GITHUB_OUTPUT"
+
+  deploy:
+    needs: check
+    if: needs.check.outputs.deploy == 'true'
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    # Two runs deploying the same stack at once would fight over it.
+    concurrency:
+      group: deploy-${{ inputs.environment }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: yarn
+          cache-dependency-path: |
+            backend/functions/yarn.lock
+            yarn.lock
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Deploy infra
+        env:
+          ENVIRONMENT: ${{ inputs.environment }}
+          ALLOWED_REDIRECT_ORIGINS: ${{ vars.ALLOWED_REDIRECT_ORIGINS }}
+          # Usually a repository variable, shared by all environments.
+          DOMAIN_NAME: ${{ vars.DOMAIN_NAME }}
+        run: infra/scripts/deploy.sh "$ENVIRONMENT"
+
+      - name: Deploy front-end
+        env:
+          ENVIRONMENT: ${{ inputs.environment }}
+        run: infra/scripts/deploy-frontend.sh "$ENVIRONMENT"

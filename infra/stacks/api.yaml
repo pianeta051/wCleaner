@@ -1,7 +1,9 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >-
   wCleaner API nested stack: the data API and AdminQueries, each a Lambda behind
-  an HTTP API that only accepts access tokens of the web client.
+  an HTTP API that only accepts access tokens of the web client. With a
+  DomainName, served at api.<Environment>.<DomainName> and
+  admin.<Environment>.<DomainName> (certificate and DNS records included).
 
 Parameters:
   Environment:
@@ -22,9 +24,14 @@ Parameters:
   AllowedRedirectOrigins:
     Type: String
     Description: Comma-separated extra origins allowed by CORS (e.g. http://localhost:3000). Can be empty.
+  DomainName:
+    Type: String
+  HostedZoneId:
+    Type: String
 
 Conditions:
   HasExtraOrigins: !Not [!Equals [!Ref AllowedRedirectOrigins, ""]]
+  HasDomain: !Not [!Equals [!Ref DomainName, ""]]
 
 Resources:
   ApiLogGroup:
@@ -341,8 +348,91 @@ Resources:
       Principal: apigateway.amazonaws.com
       SourceArn: !Sub arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${AdminQueriesApi}/*
 
+  # Regional custom domains take a certificate from the API's own region (unlike
+  # CloudFront's, in us-east-1), so it can live in this stack.
+  ApiCertificate:
+    Type: AWS::CertificateManager::Certificate
+    Condition: HasDomain
+    Properties:
+      DomainName: !Sub api.${Environment}.${DomainName}
+      SubjectAlternativeNames:
+        - !Sub admin.${Environment}.${DomainName}
+      ValidationMethod: DNS
+      DomainValidationOptions:
+        - DomainName: !Sub api.${Environment}.${DomainName}
+          HostedZoneId: !Ref HostedZoneId
+        - DomainName: !Sub admin.${Environment}.${DomainName}
+          HostedZoneId: !Ref HostedZoneId
+      Tags:
+        - Key: wcleaner:environment
+          Value: !Ref Environment
+
+  ApiDomainName:
+    Type: AWS::ApiGatewayV2::DomainName
+    Condition: HasDomain
+    Properties:
+      DomainName: !Sub api.${Environment}.${DomainName}
+      DomainNameConfigurations:
+        - CertificateArn: !Ref ApiCertificate
+          EndpointType: REGIONAL
+          SecurityPolicy: TLS_1_2
+      Tags:
+        wcleaner:environment: !Ref Environment
+  ApiMapping:
+    Type: AWS::ApiGatewayV2::ApiMapping
+    Condition: HasDomain
+    Properties:
+      ApiId: !Ref Api
+      DomainName: !Ref ApiDomainName
+      Stage: !Ref ApiStage
+  ApiDnsRecord:
+    Type: AWS::Route53::RecordSet
+    Condition: HasDomain
+    Properties:
+      HostedZoneId: !Ref HostedZoneId
+      Name: !Ref ApiDomainName
+      Type: A
+      AliasTarget:
+        DNSName: !GetAtt ApiDomainName.RegionalDomainName
+        HostedZoneId: !GetAtt ApiDomainName.RegionalHostedZoneId
+
+  AdminQueriesDomainName:
+    Type: AWS::ApiGatewayV2::DomainName
+    Condition: HasDomain
+    Properties:
+      DomainName: !Sub admin.${Environment}.${DomainName}
+      DomainNameConfigurations:
+        - CertificateArn: !Ref ApiCertificate
+          EndpointType: REGIONAL
+          SecurityPolicy: TLS_1_2
+      Tags:
+        wcleaner:environment: !Ref Environment
+  AdminQueriesMapping:
+    Type: AWS::ApiGatewayV2::ApiMapping
+    Condition: HasDomain
+    Properties:
+      ApiId: !Ref AdminQueriesApi
+      DomainName: !Ref AdminQueriesDomainName
+      Stage: !Ref AdminQueriesStage
+  AdminQueriesDnsRecord:
+    Type: AWS::Route53::RecordSet
+    Condition: HasDomain
+    Properties:
+      HostedZoneId: !Ref HostedZoneId
+      Name: !Ref AdminQueriesDomainName
+      Type: A
+      AliasTarget:
+        DNSName: !GetAtt AdminQueriesDomainName.RegionalDomainName
+        HostedZoneId: !GetAtt AdminQueriesDomainName.RegionalHostedZoneId
+
 Outputs:
   ApiUrl:
-    Value: !Sub ${Api.ApiEndpoint}/
+    Value: !If
+      - HasDomain
+      - !Sub https://${ApiDomainName}/
+      - !Sub ${Api.ApiEndpoint}/
   AdminQueriesUrl:
-    Value: !Sub ${AdminQueriesApi.ApiEndpoint}/
+    Value: !If
+      - HasDomain
+      - !Sub https://${AdminQueriesDomainName}/
+      - !Sub ${AdminQueriesApi.ApiEndpoint}/

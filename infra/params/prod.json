@@ -1,4 +1,0 @@
-[
-  { "ParameterKey": "Environment", "ParameterValue": "prod" },
-  { "ParameterKey": "AllowedRedirectOrigins", "ParameterValue": "" }
-]
