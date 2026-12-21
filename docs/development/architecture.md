@@ -48,18 +48,18 @@ on application configuration and the infrastructure available in each environmen
 
 ## 3. Technology Stack
 
-| Area | Existing technologies |
-|---|---|
-| Frontend | React, TypeScript, Vite, React Router |
-| Presentation | Material UI, styled-components, CSS |
-| Forms | Formik, Yup |
-| Server state | SWR, SWRInfinite, SWRMutation |
-| Calendar and dates | React Big Calendar, Dayjs, Moment, native Date |
-| Authentication | Amazon Cognito, AWS Amplify, direct Cognito client |
-| Backend | Node.js, Express, TypeScript and JavaScript |
-| AWS integration | Lambda, API Gateway, DynamoDB, Cognito and S3 |
-| Infrastructure | CloudFormation and Amplify-associated resources |
-| Testing | Cypress, Vitest, Testing Library, Supertest, AWS SDK Client Mock |
+| Area               | Existing technologies                                            |
+| ------------------ | ---------------------------------------------------------------- |
+| Frontend           | React, TypeScript, Vite, React Router                            |
+| Presentation       | Material UI, styled-components, CSS                              |
+| Forms              | Formik, Yup                                                      |
+| Server state       | SWR, SWRInfinite, SWRMutation                                    |
+| Calendar and dates | React Big Calendar, Dayjs, Moment, native Date                   |
+| Authentication     | Amazon Cognito, AWS Amplify, direct Cognito client               |
+| Backend            | Node.js, Express, TypeScript and JavaScript                      |
+| AWS integration    | Lambda, API Gateway, DynamoDB, Cognito and S3                    |
+| Infrastructure     | CloudFormation and Amplify-associated resources                  |
+| Testing            | Cypress, Vitest, Testing Library, Supertest, AWS SDK Client Mock |
 
 Frontend dependency declarations and resolutions are recorded in `package.json`
 and `yarn.lock`. The TypeScript backend has its own manifest and lockfile under
@@ -70,30 +70,30 @@ Declared and locked versions do not establish installed or deployed versions.
 
 ## 4. Repository Structure
 
-| Path | Responsibility |
-|---|---|
-| `src/index.tsx` | React application entry point |
-| `src/App.tsx` | Root application composition |
-| `src/config.ts` | Application configuration |
-| `src/routes/` | Route registration and guards |
-| `src/pages/` | Page-level application composition |
-| `src/components/` | Shared and feature-specific components |
-| `src/context/` | React contexts and consumer hooks |
-| `src/hooks/` | Domain retrieval, mutations and utility hooks |
-| `src/services/` | Domain services and transport abstractions |
-| `src/services/auth/` | Authentication client implementations |
-| `src/types/types.ts` | Shared frontend domain models |
-| `src/helpers/` | Domain transformations |
-| `src/utils/` | Calculations, date handling and utilities |
-| `src/theme/` | Material UI theme configuration |
-| `src/factories/` | Generated test data |
-| `backend/functions/` | CloudFormation-associated TypeScript functions |
-| `backend/functions/shared/` | Shared execution and caller functionality |
-| `amplify/backend/` | Amplify-associated backend resources |
-| `infra/` | CloudFormation templates and deployment scripts |
-| `migrations/` | Independent migration and data-processing scripts |
-| `cypress/` | Cypress fixtures and shared testing infrastructure |
-| `.github/workflows/` | GitHub Actions workflow declarations |
+| Path                        | Responsibility                                     |
+| --------------------------- | -------------------------------------------------- |
+| `src/index.tsx`             | React application entry point                      |
+| `src/App.tsx`               | Root application composition                       |
+| `src/config.ts`             | Application configuration                          |
+| `src/routes/`               | Route registration and guards                      |
+| `src/pages/`                | Page-level application composition                 |
+| `src/components/`           | Shared and feature-specific components             |
+| `src/context/`              | React contexts and consumer hooks                  |
+| `src/hooks/`                | Domain retrieval, mutations and utility hooks      |
+| `src/services/`             | Domain services and transport abstractions         |
+| `src/services/auth/`        | Authentication client implementations              |
+| `src/types/types.ts`        | Shared frontend domain models                      |
+| `src/helpers/`              | Domain transformations                             |
+| `src/utils/`                | Calculations, date handling and utilities          |
+| `src/theme/`                | Material UI theme configuration                    |
+| `src/factories/`            | Generated test data                                |
+| `backend/functions/`        | CloudFormation-associated TypeScript functions     |
+| `backend/functions/shared/` | Shared execution and caller functionality          |
+| `amplify/backend/`          | Amplify-associated backend resources               |
+| `infra/`                    | CloudFormation templates and deployment scripts    |
+| `migrations/`               | Independent migration and data-processing scripts  |
+| `cypress/`                  | Cypress fixtures and shared testing infrastructure |
+| `.github/workflows/`        | GitHub Actions workflow declarations               |
 
 Root configuration includes `vite.config.js`, `tsconfig.json`,
 `eslint.config.js` and `cypress.config.ts`.
@@ -125,11 +125,11 @@ React.StrictMode
 
 `src/routes/AppRoutes.tsx` composes authentication and application routes.
 
-| File under `src/routes/` | Responsibility |
-|---|---|
-| `AuthenticatedRoute.tsx` | Restricts navigation to authenticated users |
+| File under `src/routes/`  | Responsibility                                            |
+| ------------------------- | --------------------------------------------------------- |
+| `AuthenticatedRoute.tsx`  | Restricts navigation to authenticated users               |
 | `UnAuthenticateRoute.tsx` | Provides `UnAuthenticatedRoute` for unauthenticated flows |
-| `AdminRoute.tsx` | Checks administrator membership |
+| `AdminRoute.tsx`          | Checks administrator membership                           |
 
 Authenticated application routes are organized under `/admin`.
 
@@ -154,16 +154,16 @@ modules and feature-specific styling.
 
 ### 6.1. State ownership
 
-| State | Existing mechanism |
-|---|---|
-| Dialogs, selections and display options | Component-local React state |
-| Derived collections and calculations | Direct calculations and `useMemo` |
-| Authentication and group membership | `AuthContext` |
-| Form values, validation and submission | Formik |
-| Retrieved resources and collections | SWR |
-| Paginated collections | SWRInfinite |
-| Mutation operations | SWRMutation and direct service calls |
-| Navigation and calendar parameters | React Router and URL state |
+| State                                   | Existing mechanism                   |
+| --------------------------------------- | ------------------------------------ |
+| Dialogs, selections and display options | Component-local React state          |
+| Derived collections and calculations    | Direct calculations and `useMemo`    |
+| Authentication and group membership     | `AuthContext`                        |
+| Form values, validation and submission  | Formik                               |
+| Retrieved resources and collections     | SWR                                  |
+| Paginated collections                   | SWRInfinite                          |
+| Mutation operations                     | SWRMutation and direct service calls |
+| Navigation and calendar parameters      | React Router and URL state           |
 
 ### 6.2. Retrieval and mutation
 
@@ -181,16 +181,16 @@ parent-supplied refresh callbacks also exist.
 
 Representative hooks under `src/hooks/` include:
 
-| Hook | Responsibility |
-|---|---|
-| `Customers/useCustomer.ts` | Customer retrieval by slug |
-| `Customers/useCustomers.ts` | Searchable customer collection |
-| `Customers/useCustomerSearch.ts` | Debounced customer search |
-| `Jobs/useJobs.ts` | General job collection |
-| `Jobs/useCustomerJobs.ts` | Customer-specific job collection |
-| `Invoices/useInvoicesInfinite.ts` | Paginated invoice retrieval |
-| `Invoices/useCustomerInvoices.ts` | Customer-specific invoices |
-| `Users/useUsers.ts` | Administrative user collection |
+| Hook                              | Responsibility                   |
+| --------------------------------- | -------------------------------- |
+| `Customers/useCustomer.ts`        | Customer retrieval by slug       |
+| `Customers/useCustomers.ts`       | Searchable customer collection   |
+| `Customers/useCustomerSearch.ts`  | Debounced customer search        |
+| `Jobs/useJobs.ts`                 | General job collection           |
+| `Jobs/useCustomerJobs.ts`         | Customer-specific job collection |
+| `Invoices/useInvoicesInfinite.ts` | Paginated invoice retrieval      |
+| `Invoices/useCustomerInvoices.ts` | Customer-specific invoices       |
+| `Users/useUsers.ts`               | Administrative user collection   |
 
 ### 6.3. Cache relationships
 
@@ -212,11 +212,11 @@ between hooks. Similarly named hooks can expose different contracts.
 
 The CloudFormation-associated backend contains three principal applications.
 
-| Path under `backend/functions/` | Responsibility |
-|---|---|
-| `api/src/` | Business Express API |
-| `admin-queries/src/` | Administrative Express API |
-| `custom-message/src/` | Cognito custom-message Lambda |
+| Path under `backend/functions/` | Responsibility                |
+| ------------------------------- | ----------------------------- |
+| `api/src/`                      | Business Express API          |
+| `admin-queries/src/`            | Administrative Express API    |
+| `custom-message/src/`           | Cognito custom-message Lambda |
 
 The business and administrative applications expose `createApp` factories.
 Their Lambda entry points and local execution adapters supply execution context.
@@ -229,17 +229,17 @@ Shared functionality under `backend/functions/shared/` includes:
 
 The business API is organized under `backend/functions/api/src/`.
 
-| Module | Responsibility |
-|---|---|
-| `app.ts` | Express middleware, router and error-handler registration |
-| `http.ts` | Request extraction, `requireCaller` and `requireAdmin` |
-| `authentication.ts` | Job assignment enrichment through `getJobUsers` |
-| `routes/` | Domain-specific HTTP handlers |
-| `db/` | DynamoDB persistence operations |
-| `mappers.ts` | Persistence and domain transformations |
-| `types.ts` | Backend representations |
-| `errors.ts` | Business API error classes and handling |
-| `token.ts` | Continuation-token serialization |
+| Module              | Responsibility                                            |
+| ------------------- | --------------------------------------------------------- |
+| `app.ts`            | Express middleware, router and error-handler registration |
+| `http.ts`           | Request extraction, `requireCaller` and `requireAdmin`    |
+| `authentication.ts` | Job assignment enrichment through `getJobUsers`           |
+| `routes/`           | Domain-specific HTTP handlers                             |
+| `db/`               | DynamoDB persistence operations                           |
+| `mappers.ts`        | Persistence and domain transformations                    |
+| `types.ts`          | Backend representations                                   |
+| `errors.ts`         | Business API error classes and handling                   |
+| `token.ts`          | Continuation-token serialization                          |
 
 The administrative API registers routes directly in `admin-queries/src/app.ts`
 and delegates Cognito operations to `admin-queries/src/cognito.ts`.
@@ -248,19 +248,19 @@ and delegates Cognito operations to `admin-queries/src/cognito.ts`.
 
 Frontend services reside under `src/services/`.
 
-| Module | Responsibility |
-|---|---|
-| `apiFetch.ts` | `createApiFetch`, authenticated Fetch requests and errors |
-| `dataApi.ts` | Business API transport selection and HTTP operations |
-| `adminQueries.ts` | Administrative API transport |
-| `files.ts` | File upload, URL retrieval and deletion |
-| `auth/index.ts` | Authentication client selection |
-| `authentication.ts` | Authentication and administrative user operations |
-| `customers.ts` | Customers, addresses, notes and file associations |
-| `jobs.ts` | Jobs, job types and billing retrieval |
-| `invoices.ts` | Invoice retrieval and mutations |
-| `setting.ts` | Settings operations |
-| `error.ts` | Error interpretation through `extractErrorCode` |
+| Module              | Responsibility                                            |
+| ------------------- | --------------------------------------------------------- |
+| `apiFetch.ts`       | `createApiFetch`, authenticated Fetch requests and errors |
+| `dataApi.ts`        | Business API transport selection and HTTP operations      |
+| `adminQueries.ts`   | Administrative API transport                              |
+| `files.ts`          | File upload, URL retrieval and deletion                   |
+| `auth/index.ts`     | Authentication client selection                           |
+| `authentication.ts` | Authentication and administrative user operations         |
+| `customers.ts`      | Customers, addresses, notes and file associations         |
+| `jobs.ts`           | Jobs, job types and billing retrieval                     |
+| `invoices.ts`       | Invoice retrieval and mutations                           |
+| `setting.ts`        | Settings operations                                       |
+| `error.ts`          | Error interpretation through `extractErrorCode`           |
 
 The business API includes general and customer-scoped endpoints.
 
@@ -296,13 +296,13 @@ flowchart TD
 These relationships describe the logical domain model and its persistence
 associations. Invoice information is stored with jobs.
 
-| Entity | Partition key | Sort key |
-|---|---|---|
-| Customer profile | `customer_{customerId}` | `profile` |
+| Entity           | Partition key           | Sort key              |
+| ---------------- | ----------------------- | --------------------- |
+| Customer profile | `customer_{customerId}` | `profile`             |
 | Cleaning address | `customer_{customerId}` | `address_{addressId}` |
-| Job | `customer_{customerId}` | `job_{jobId}` |
-| Job type | `job_type_{jobTypeId}` | `definition` |
-| Invoice settings | `settings` | `invoice` |
+| Job              | `customer_{customerId}` | `job_{jobId}`         |
+| Job type         | `job_type_{jobTypeId}`  | `definition`          |
+| Invoice settings | `settings`              | `invoice`             |
 
 Secondary indexes support customer lookup, job ordering, job types, invoices,
 due-address retrieval and customer status queries.
@@ -343,17 +343,17 @@ and cleanup mechanisms.
 
 ### 10.2. Identity representations
 
-| Identifier | Existing responsibility |
-|---|---|
-| `sub` | Cognito subject |
-| `userSub` | Backend caller subject |
-| `userId` | Context-dependent authentication or administrative identifier |
-| `username` | Cognito username representation |
-| `Username` | Administrative Cognito directory property |
-| `User.id` | Frontend administrative user identifier |
-| `assignedTo` | Assignment representation in frontend and HTTP contracts |
-| `assignedTo.sub` | Assignment subject used by frontend calculations |
-| `assigned_to` | Stored DynamoDB assignment attribute |
+| Identifier       | Existing responsibility                                       |
+| ---------------- | ------------------------------------------------------------- |
+| `sub`            | Cognito subject                                               |
+| `userSub`        | Backend caller subject                                        |
+| `userId`         | Context-dependent authentication or administrative identifier |
+| `username`       | Cognito username representation                               |
+| `Username`       | Administrative Cognito directory property                     |
+| `User.id`        | Frontend administrative user identifier                       |
+| `assignedTo`     | Assignment representation in frontend and HTTP contracts      |
+| `assignedTo.sub` | Assignment subject used by frontend calculations              |
+| `assigned_to`    | Stored DynamoDB assignment attribute                          |
 
 `src/services/authentication.ts` maps administrative user representations.
 Username, subject and administrative identifiers are not guaranteed to be
@@ -378,11 +378,11 @@ also vary between collection, individual-resource and mutation endpoints.
 The repository contains CloudFormation-associated TypeScript applications
 and Amplify-associated JavaScript implementations.
 
-| Capability | TypeScript function directory | Amplify function directory |
-|---|---|---|
-| Business API | `api/` | `wCleanerApi/` |
-| Administration | `admin-queries/` | `AdminQueries0c37162b/` |
-| Custom messages | `custom-message/` | `wcleanerCustomMessage/` |
+| Capability      | TypeScript function directory | Amplify function directory |
+| --------------- | ----------------------------- | -------------------------- |
+| Business API    | `api/`                        | `wCleanerApi/`             |
+| Administration  | `admin-queries/`              | `AdminQueries0c37162b/`    |
+| Custom messages | `custom-message/`             | `wcleanerCustomMessage/`   |
 
 The respective roots are `backend/functions/` and `amplify/backend/function/`.
 
@@ -407,24 +407,24 @@ deployment selection cannot be inferred from their presence in the repository.
 Frontend page paths below are relative to `src/pages/admin/`.
 Backend module paths are relative to `backend/functions/api/src/`.
 
-| Domain | Frontend starting point | Backend starting point |
-|---|---|---|
-| Customers | `customers/Customers/Customers.tsx` | `routes/customers.ts` |
-| Customer details | `customers/CustomerDetails/CustomerDetails.tsx` | `db/customers.ts` |
-| Cleaning addresses | `customers/CustomerDetails/CustomerDetails.tsx` | `routes/addresses.ts` |
-| Due cleanings | `customers/addresses/DueCleanings.tsx` | `utils/addressDueDate.ts` |
-| Calendar | `Jobs/Jobs.tsx` | `routes/jobs.ts` |
-| Job details | `JobDetails/JobDetails.tsx` | `db/jobs.ts` |
-| Job types | `Jobs/Jobs.tsx` | `routes/jobTypes.ts` |
-| Invoices | `invoices/InvoicesList/InvoicesList.tsx` | `routes/invoices.ts` |
-| Invoice preview | `invoices/InvoicePreviewPage/InvoicePreviewPage.tsx` | `db/invoices.ts` |
-| Invoice numbering | Invoice generation flow | `utils/invoiceNumber.ts` |
-| Invoice settings | `invoices/InvoiceSettingsPage/InvoiceSettingsPage.tsx` | `routes/settings.ts` |
-| Billing and payments | `Billing/UnpaidJobs.tsx` | `db/billing.ts` |
-| Customer notes | Customer details flow | `routes/notes.ts` |
-| Customer files | Customer details flow | `routes/files.ts` |
-| User administration | `users/Users/Users.tsx` | Administrative API |
-| Profile | `users/Profile/Profile.tsx` | Authentication integrations |
+| Domain               | Frontend starting point                                | Backend starting point      |
+| -------------------- | ------------------------------------------------------ | --------------------------- |
+| Customers            | `customers/Customers/Customers.tsx`                    | `routes/customers.ts`       |
+| Customer details     | `customers/CustomerDetails/CustomerDetails.tsx`        | `db/customers.ts`           |
+| Cleaning addresses   | `customers/CustomerDetails/CustomerDetails.tsx`        | `routes/addresses.ts`       |
+| Due cleanings        | `customers/addresses/DueCleanings.tsx`                 | `utils/addressDueDate.ts`   |
+| Calendar             | `Jobs/Jobs.tsx`                                        | `routes/jobs.ts`            |
+| Job details          | `JobDetails/JobDetails.tsx`                            | `db/jobs.ts`                |
+| Job types            | `Jobs/Jobs.tsx`                                        | `routes/jobTypes.ts`        |
+| Invoices             | `invoices/InvoicesList/InvoicesList.tsx`               | `routes/invoices.ts`        |
+| Invoice preview      | `invoices/InvoicePreviewPage/InvoicePreviewPage.tsx`   | `db/invoices.ts`            |
+| Invoice numbering    | Invoice generation flow                                | `utils/invoiceNumber.ts`    |
+| Invoice settings     | `invoices/InvoiceSettingsPage/InvoiceSettingsPage.tsx` | `routes/settings.ts`        |
+| Billing and payments | `Billing/UnpaidJobs.tsx`                               | `db/billing.ts`             |
+| Customer notes       | Customer details flow                                  | `routes/notes.ts`           |
+| Customer files       | Customer details flow                                  | `routes/files.ts`           |
+| User administration  | `users/Users/Users.tsx`                                | Administrative API          |
+| Profile              | `users/Profile/Profile.tsx`                            | Authentication integrations |
 
 Authentication pages reside under `src/pages/authentication/`.
 
@@ -432,19 +432,19 @@ Authentication pages reside under `src/pages/authentication/`.
 
 Existing component references under `src/components/` include:
 
-| Responsibility | Representative implementation |
-|---|---|
-| Form wrapper and fields | `Form/Form.tsx`, `EmailInput/EmailInput.tsx`, `PasswordInput/PasswordInput.tsx` |
-| Customer selection | `CustomerSelector/CustomerSelector.tsx` |
-| Address selection | `AddressSelector/AddressSelector.tsx` |
-| User selection | `UserSelector/UserSelector.tsx` |
-| Customer forms | `Customer/CustomerForm/CustomerForm.tsx`, `Customer/CustomerAddressForm/CustomerAddressForm.tsx` |
-| Job forms and dialogs | `JobForm/JobForm.tsx`, `CustomerJobModal/CustomerJobModal.tsx` |
-| Invoice forms | `InvoiceForm/InvoiceForm.tsx` |
-| Job collections | `JobTable/JobsTable.tsx` |
-| Calendar | `JobCalendars/JobCalendars.tsx` |
-| Calendar legend | `JobCalendarColorLegend/JobCalendarColorLegend.tsx` |
-| Performance | `UserPerformance/UserPerformanceSummary/UserPerformanceSummary.tsx` |
+| Responsibility          | Representative implementation                                                                    |
+| ----------------------- | ------------------------------------------------------------------------------------------------ |
+| Form wrapper and fields | `Form/Form.tsx`, `EmailInput/EmailInput.tsx`, `PasswordInput/PasswordInput.tsx`                  |
+| Customer selection      | `CustomerSelector/CustomerSelector.tsx`                                                          |
+| Address selection       | `AddressSelector/AddressSelector.tsx`                                                            |
+| User selection          | `UserSelector/UserSelector.tsx`                                                                  |
+| Customer forms          | `Customer/CustomerForm/CustomerForm.tsx`, `Customer/CustomerAddressForm/CustomerAddressForm.tsx` |
+| Job forms and dialogs   | `JobForm/JobForm.tsx`, `CustomerJobModal/CustomerJobModal.tsx`                                   |
+| Invoice forms           | `InvoiceForm/InvoiceForm.tsx`                                                                    |
+| Job collections         | `JobTable/JobsTable.tsx`                                                                         |
+| Calendar                | `JobCalendars/JobCalendars.tsx`                                                                  |
+| Calendar legend         | `JobCalendarColorLegend/JobCalendarColorLegend.tsx`                                              |
+| Performance             | `UserPerformance/UserPerformanceSummary/UserPerformanceSummary.tsx`                              |
 
 Additional domain references include:
 

@@ -8,13 +8,13 @@ It provides a practical reference for developers and future Codex sessions prepa
 
 The following classifications distinguish the strength of available evidence:
 
-| Classification | Meaning |
-|---|---|
-| Configured rule | Explicitly defined in project configuration |
-| Established convention | Consistently observed in comparable implementations |
-| Predominant pattern | Common implementation with known exceptions |
-| Observed variation | Multiple implementations coexist |
-| Uncertain | Available evidence does not establish a general convention |
+| Classification         | Meaning                                                    |
+| ---------------------- | ---------------------------------------------------------- |
+| Configured rule        | Explicitly defined in project configuration                |
+| Established convention | Consistently observed in comparable implementations        |
+| Predominant pattern    | Common implementation with known exceptions                |
+| Observed variation     | Multiple implementations coexist                           |
+| Uncertain              | Available evidence does not establish a general convention |
 
 Current repository source and configuration remain authoritative.
 
@@ -112,9 +112,11 @@ Follow the surrounding implementation when these approaches differ.
 `src/components/JobForm/JobForm.tsx` provides a representative declaration:
 
 ```tsx
-export const JobForm: FC<JobFormProps> = ({
-  // Component properties
-}) => {
+export const JobForm: FC<JobFormProps> = (
+  {
+    // Component properties
+  }
+) => {
   // Component implementation
 };
 ```
@@ -209,14 +211,14 @@ Effects may include asynchronous initialisation and cleanup functions, depending
 
 ### State ownership
 
-| Responsibility | Existing implementation |
-|---|---|
-| Component interaction state | React local state |
-| Authentication and group membership | `AuthContext` |
-| Remote resources | SWR |
-| Paginated collections | `useSWRInfinite` |
-| Remote mutations | `useSWRMutation` and direct service calls |
-| Form state | Formik |
+| Responsibility                      | Existing implementation                   |
+| ----------------------------------- | ----------------------------------------- |
+| Component interaction state         | React local state                         |
+| Authentication and group membership | `AuthContext`                             |
+| Remote resources                    | SWR                                       |
+| Paginated collections               | `useSWRInfinite`                          |
+| Remote mutations                    | `useSWRMutation` and direct service calls |
+| Form state                          | Formik                                    |
 
 ### Retrieval and cache keys
 
@@ -227,13 +229,7 @@ Readonly tuple keys identify operations and their parameters. Conditional retrie
 In `src/hooks/Jobs/useJobs.ts`, `keyFunctionGenerator` returns:
 
 ```ts
-return [
-  "jobs",
-  filters,
-  order,
-  previousPageData?.nextToken,
-  paginate
-];
+return ["jobs", filters, order, previousPageData?.nextToken, paginate];
 ```
 
 The corresponding fetcher consumes these values in the same order.
@@ -392,15 +388,15 @@ Shared frontend domain models are defined in `src/types/types.ts`.
 
 Other types remain close to their implementation when their responsibility is specific to a component, form, hook or service.
 
-| Type category | Representative example |
-|---|---|
-| Domain model | `Job` |
-| Domain filters | `JobFilters` |
-| Constrained domain state | `JobStatus` |
-| Form values | `JobFormValues` |
-| Component properties | `JobFormProps` |
-| Context data | `AuthContextData` |
-| Utility hook result | `UseTimeoutFnReturn` |
+| Type category            | Representative example |
+| ------------------------ | ---------------------- |
+| Domain model             | `Job`                  |
+| Domain filters           | `JobFilters`           |
+| Constrained domain state | `JobStatus`            |
+| Form values              | `JobFormValues`        |
+| Component properties     | `JobFormProps`         |
+| Context data             | `AuthContextData`      |
+| Utility hook result      | `UseTimeoutFnReturn`   |
 
 Domain models, form values, HTTP payloads and persistence representations may have different structures.
 
@@ -424,7 +420,7 @@ Domain hooks can transform request errors before exposing them to consumers.
 For example, `useJobs` returns:
 
 ```ts
-error: extractErrorCode(error)
+error: extractErrorCode(error);
 ```
 
 Presentation components may render errors through existing components such as `ErrorMessage`.
@@ -491,21 +487,21 @@ Keep credentials, authentication tokens and sensitive configuration values out o
 
 Search existing implementations before introducing new functionality.
 
-| Requirement | Existing reference |
-|---|---|
-| Form composition | `src/components/Form/Form.tsx` |
-| Email input | `src/components/EmailInput/EmailInput.tsx` |
-| Authentication state | `src/context/AuthContext.ts` |
-| Domain retrieval and mutations | `src/hooks/` |
-| Domain operations | `src/services/` |
-| HTTP communication | `src/services/apiFetch.ts` |
-| Error interpretation | `src/services/error.ts` |
-| Shared domain models | `src/types/types.ts` |
-| Test data generation | `src/factories/` |
-| Reusable test data | `cypress/fixtures/` |
-| API mocks | `cypress/support/api/` |
-| UI test helpers | `cypress/support/ui/` |
-| Backend request helpers | `backend/functions/api/src/http.ts` |
+| Requirement                    | Existing reference                         |
+| ------------------------------ | ------------------------------------------ |
+| Form composition               | `src/components/Form/Form.tsx`             |
+| Email input                    | `src/components/EmailInput/EmailInput.tsx` |
+| Authentication state           | `src/context/AuthContext.ts`               |
+| Domain retrieval and mutations | `src/hooks/`                               |
+| Domain operations              | `src/services/`                            |
+| HTTP communication             | `src/services/apiFetch.ts`                 |
+| Error interpretation           | `src/services/error.ts`                    |
+| Shared domain models           | `src/types/types.ts`                       |
+| Test data generation           | `src/factories/`                           |
+| Reusable test data             | `cypress/fixtures/`                        |
+| API mocks                      | `cypress/support/api/`                     |
+| UI test helpers                | `cypress/support/ui/`                      |
+| Backend request helpers        | `backend/functions/api/src/http.ts`        |
 
 Reusable functionality has existing contracts and consumers.
 
@@ -515,16 +511,16 @@ Similar functionality can have different domain assumptions. Confirm these assum
 
 ## 14. Naming and File Organization
 
-| Element | Observed convention | Example |
-|---|---|---|
-| React component | PascalCase | `JobForm` |
-| Component properties | Component name with `Props` | `JobFormProps` |
-| Form values | Form name with `Values` | `JobFormValues` |
-| Custom hook | `use` prefix | `useJobs` |
-| Service operation | Verb-based camelCase | `getJobs` |
-| Domain type | PascalCase | `JobFilters` |
-| Form initial values | Uppercase constant | `INITIAL_VALUES` |
-| Component test | Colocated `.cy.tsx` | `UserForm.cy.tsx` |
+| Element              | Observed convention         | Example           |
+| -------------------- | --------------------------- | ----------------- |
+| React component      | PascalCase                  | `JobForm`         |
+| Component properties | Component name with `Props` | `JobFormProps`    |
+| Form values          | Form name with `Values`     | `JobFormValues`   |
+| Custom hook          | `use` prefix                | `useJobs`         |
+| Service operation    | Verb-based camelCase        | `getJobs`         |
+| Domain type          | PascalCase                  | `JobFilters`      |
+| Form initial values  | Uppercase constant          | `INITIAL_VALUES`  |
+| Component test       | Colocated `.cy.tsx`         | `UserForm.cy.tsx` |
 
 Named exports are predominant in application code.
 

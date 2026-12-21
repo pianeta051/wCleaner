@@ -50,16 +50,16 @@ Clearly distinguish observations, assumptions, recommendations, proposed changes
 
 Consult the references relevant to the current request.
 
-| Reference | Responsibility |
-|---|---|
-| `~/.codex/AGENTS.md` | Global development instructions |
-| `AGENTS.md` | Project-specific rules and responsibilities |
-| [Architecture](architecture.md) | System structure and dependencies |
-| [Coding Standards](coding-standards.md) | Implementation conventions |
-| [Testing](testing.md) | Testing infrastructure and validation |
-| Current source and configuration | Existing implementation |
-| Existing tests | Implemented behavioural assertions |
-| Available execution results | Observed validation outcomes |
+| Reference                               | Responsibility                              |
+| --------------------------------------- | ------------------------------------------- |
+| `~/.codex/AGENTS.md`                    | Global development instructions             |
+| `AGENTS.md`                             | Project-specific rules and responsibilities |
+| [Architecture](architecture.md)         | System structure and dependencies           |
+| [Coding Standards](coding-standards.md) | Implementation conventions                  |
+| [Testing](testing.md)                   | Testing infrastructure and validation       |
+| Current source and configuration        | Existing implementation                     |
+| Existing tests                          | Implemented behavioural assertions          |
+| Available execution results             | Observed validation outcomes                |
 
 The current request establishes the intended objective and approved scope. Current repository source and configuration establish implementation details and existing technical contracts.
 
@@ -73,14 +73,14 @@ If documentation conflicts with applicable operating instructions, stop, remain 
 
 The established workflow contains six stages.
 
-| Stage | Expected outcome |
-|---|---|
-| 1. Understanding | Relevant implementation and requirements understood |
-| 2. Planning | Implementation plan included in the proposal |
-| 3. Proposal | Complete proposal delivered for human review |
+| Stage             | Expected outcome                                                       |
+| ----------------- | ---------------------------------------------------------------------- |
+| 1. Understanding  | Relevant implementation and requirements understood                    |
+| 2. Planning       | Implementation plan included in the proposal                           |
+| 3. Proposal       | Complete proposal delivered for human review                           |
 | 4. Implementation | Approved changes applied manually or through controlled implementation |
-| 5. Verification | Implemented changes and available results reviewed |
-| 6. Completion | Findings, outcomes and remaining issues reported |
+| 5. Verification   | Implemented changes and available results reviewed                     |
+| 6. Completion     | Findings, outcomes and remaining issues reported                       |
 
 ### Stage transitions
 
@@ -97,9 +97,9 @@ Approval covers only the activities explicitly included in the current decision.
 
 ### Operating modes
 
-| Mode | Designated launcher | Technical sandbox | Purpose |
-|---|---|---|---|
-| Analysis Mode | `codex-wcleaner` | `read-only` | Investigation, planning, proposals and reviews |
+| Mode                           | Designated launcher        | Technical sandbox | Purpose                                             |
+| ------------------------------ | -------------------------- | ----------------- | --------------------------------------------------- |
+| Analysis Mode                  | `codex-wcleaner`           | `read-only`       | Investigation, planning, proposals and reviews      |
 | Controlled Implementation Mode | `codex-wcleaner-implement` | `workspace-write` | Explicitly authorised implementation and validation |
 
 Analysis Mode is the default.
@@ -181,19 +181,19 @@ Never bypass sandbox restrictions or request broader permissions as a workaround
 
 Assess relationships relevant to the proposed change using [Architecture](architecture.md) as a reference for application boundaries and dependency paths.
 
-| Affected area | Relationships to inspect |
-|---|---|
-| React component | Properties, consumers, callbacks and rendering |
-| Page | Routing, orchestration, permissions and child components |
-| Hook | Service calls, SWR keys, mutations and consumers |
-| Context | Providers, initial state and consuming components |
-| Form | Initial values, validation, conversions and submission |
-| Service | HTTP transport, request contracts and response handling |
-| Shared type | Imports, transformations, fixtures and consumers |
-| Backend endpoint | Middleware, authorization, validation and persistence |
-| Database operation | Keys, queries, mappers and related entities |
-| Authentication | Identity representations, groups and access checks |
-| Testing helper | Existing suites, configuration and isolation |
+| Affected area      | Relationships to inspect                                 |
+| ------------------ | -------------------------------------------------------- |
+| React component    | Properties, consumers, callbacks and rendering           |
+| Page               | Routing, orchestration, permissions and child components |
+| Hook               | Service calls, SWR keys, mutations and consumers         |
+| Context            | Providers, initial state and consuming components        |
+| Form               | Initial values, validation, conversions and submission   |
+| Service            | HTTP transport, request contracts and response handling  |
+| Shared type        | Imports, transformations, fixtures and consumers         |
+| Backend endpoint   | Middleware, authorization, validation and persistence    |
+| Database operation | Keys, queries, mappers and related entities              |
+| Authentication     | Identity representations, groups and access checks       |
+| Testing helper     | Existing suites, configuration and isolation             |
 
 ### Cross-layer changes
 
@@ -216,17 +216,17 @@ Do not assume equivalent behaviour, API contracts, test coverage or deployment s
 
 Search existing implementations before introducing additional functionality.
 
-| Requirement | Existing reference |
-|---|---|
-| Components and forms | `src/components/` |
-| Domain hooks | `src/hooks/` |
-| Context definitions | `src/context/` |
-| Services and HTTP communication | `src/services/` |
-| Shared domain types | `src/types/types.ts` |
-| Backend functionality | `backend/functions/` |
-| Test data factories | `src/factories/` |
-| Reusable test data | `cypress/fixtures/` |
-| API mocks and UI helpers | `cypress/support/` |
+| Requirement                     | Existing reference   |
+| ------------------------------- | -------------------- |
+| Components and forms            | `src/components/`    |
+| Domain hooks                    | `src/hooks/`         |
+| Context definitions             | `src/context/`       |
+| Services and HTTP communication | `src/services/`      |
+| Shared domain types             | `src/types/types.ts` |
+| Backend functionality           | `backend/functions/` |
+| Test data factories             | `src/factories/`     |
+| Reusable test data              | `cypress/fixtures/`  |
+| API mocks and UI helpers        | `cypress/support/`   |
 
 Consult [Coding Standards](coding-standards.md) and [Testing](testing.md) for existing reuse conventions.
 
@@ -333,11 +333,11 @@ Deliver proposals through the conversation or an explicitly authorised external 
 
 The designated external directory is `~/Desktop/Projects/wCleaner-proposals/`.
 
-| Directory | Responsibility |
-|---|---|
-| `analysis/` | Repository audits and technical investigations |
-| `proposals/` | Implementation proposals |
-| `reviews/` | Code reviews and verification reports |
+| Directory    | Responsibility                                 |
+| ------------ | ---------------------------------------------- |
+| `analysis/`  | Repository audits and technical investigations |
+| `proposals/` | Implementation proposals                       |
+| `reviews/`   | Code reviews and verification reports          |
 
 The designated location does not grant filesystem write permissions. Do not create directories or write files directly.
 
@@ -345,11 +345,11 @@ When no authorised external output mechanism is available, return the complete M
 
 ### Naming and revisions
 
-| Deliverable | Filename convention |
-|---|---|
-| Analysis | `YYYY-MM-DD-topic-analysis-v01.md` |
-| Proposal | `YYYY-MM-DD-task-name-v01.md` |
-| Review | `YYYY-MM-DD-task-name-review-v01.md` |
+| Deliverable | Filename convention                  |
+| ----------- | ------------------------------------ |
+| Analysis    | `YYYY-MM-DD-topic-analysis-v01.md`   |
+| Proposal    | `YYYY-MM-DD-task-name-v01.md`        |
+| Review      | `YYYY-MM-DD-task-name-review-v01.md` |
 
 Use a new revision for subsequent proposals or reviews. Never overwrite an existing output file.
 
@@ -447,15 +447,15 @@ Leave previously untested areas to separate owner-directed testing tasks under s
 
 Select validation activities according to affected behaviour and available testing infrastructure. Consult [Testing](testing.md) for established commands, reusable helpers, execution boundaries and known limitations.
 
-| Change | Relevant validation areas |
-|---|---|
-| React component | Rendering, interactions and callbacks |
-| Form | Initialisation, validation, submission and errors |
-| Hook | Consumer behaviour, retrieval and cache relationships |
-| HTTP service | Request construction and response handling |
-| Backend endpoint | Business behaviour, permissions and persistence |
-| Shared helper | Existing consumers and regression scenarios |
-| Documentation | Accuracy, structure and reference consistency |
+| Change           | Relevant validation areas                             |
+| ---------------- | ----------------------------------------------------- |
+| React component  | Rendering, interactions and callbacks                 |
+| Form             | Initialisation, validation, submission and errors     |
+| Hook             | Consumer behaviour, retrieval and cache relationships |
+| HTTP service     | Request construction and response handling            |
+| Backend endpoint | Business behaviour, permissions and persistence       |
+| Shared helper    | Existing consumers and regression scenarios           |
+| Documentation    | Accuracy, structure and reference consistency         |
 
 ### Validation responsibilities
 
@@ -514,16 +514,16 @@ Inspect relevant Git status and diffs before and after controlled implementation
 
 ### Inspection references
 
-| Command | Purpose |
-|---|---|
-| `git --no-optional-locks status --short` | Identify repository changes |
-| `git diff` | Inspect unstaged tracked changes |
-| `git diff --cached` | Inspect staged changes |
-| `git diff --stat` | Summarise unstaged tracked changes |
-| `git diff --name-only` | Identify unstaged tracked filenames |
-| `git diff --check` | Identify whitespace errors in changes |
-| `git show` | Inspect an existing revision |
-| `git log` | Inspect relevant history |
+| Command                                  | Purpose                               |
+| ---------------------------------------- | ------------------------------------- |
+| `git --no-optional-locks status --short` | Identify repository changes           |
+| `git diff`                               | Inspect unstaged tracked changes      |
+| `git diff --cached`                      | Inspect staged changes                |
+| `git diff --stat`                        | Summarise unstaged tracked changes    |
+| `git diff --name-only`                   | Identify unstaged tracked filenames   |
+| `git diff --check`                       | Identify whitespace errors in changes |
+| `git show`                               | Inspect an existing revision          |
+| `git log`                                | Inspect relevant history              |
 
 New untracked files can appear in Git status without appearing in an ordinary `git diff`. Inspect their contents separately using read-only commands when relevant.
 
@@ -578,31 +578,31 @@ Technical write permissions must not be interpreted as permission to access unre
 
 Stop at the applicable approval boundary or when an essential decision cannot be resolved within the authorised scope.
 
-| Condition | Required response |
-|---|---|
-| Essential requirement unclear | Request clarification |
-| Additional scope required | Explain the dependency and request approval |
-| Plan completed | Include the plan in the proposal for implementation requests |
-| Proposal delivered | Wait for human review |
-| Implementation authorisation missing | Remain read-only |
-| Operating mode or permissions uncertain | Remain read-only and request clarification |
-| Approved proposal unavailable | Request the exact approved proposal and revision |
-| Current source differs materially from proposal | Stop and report the discrepancy |
-| Existing changes conflict with implementation | Stop and request guidance |
-| Additional file modification required | Request explicit authorisation |
-| Unexpected modification detected | Stop and report without automatically reverting |
-| Implementation completed | Review the diff and proceed to authorised verification and reporting |
-| Implementation unconfirmed | Avoid claiming that changes were applied |
-| Conflicting instructions | Report the conflict and request guidance |
-| Documentation discrepancy | Explain the relevant evidence |
-| Unresolved convention | Present available options to the owner |
-| Write operation required in Analysis Mode | Preserve the read-only boundary |
-| Restricted operation requested | Explain the applicable limitation |
-| Validation authorisation missing | Do not execute validation |
-| Unrelated defect discovered | Report it separately |
-| Validation failure | Report the result and available evidence |
-| Further correction required | Request a separate approved proposal |
-| Current task completed | Wait for further instructions |
+| Condition                                       | Required response                                                    |
+| ----------------------------------------------- | -------------------------------------------------------------------- |
+| Essential requirement unclear                   | Request clarification                                                |
+| Additional scope required                       | Explain the dependency and request approval                          |
+| Plan completed                                  | Include the plan in the proposal for implementation requests         |
+| Proposal delivered                              | Wait for human review                                                |
+| Implementation authorisation missing            | Remain read-only                                                     |
+| Operating mode or permissions uncertain         | Remain read-only and request clarification                           |
+| Approved proposal unavailable                   | Request the exact approved proposal and revision                     |
+| Current source differs materially from proposal | Stop and report the discrepancy                                      |
+| Existing changes conflict with implementation   | Stop and request guidance                                            |
+| Additional file modification required           | Request explicit authorisation                                       |
+| Unexpected modification detected                | Stop and report without automatically reverting                      |
+| Implementation completed                        | Review the diff and proceed to authorised verification and reporting |
+| Implementation unconfirmed                      | Avoid claiming that changes were applied                             |
+| Conflicting instructions                        | Report the conflict and request guidance                             |
+| Documentation discrepancy                       | Explain the relevant evidence                                        |
+| Unresolved convention                           | Present available options to the owner                               |
+| Write operation required in Analysis Mode       | Preserve the read-only boundary                                      |
+| Restricted operation requested                  | Explain the applicable limitation                                    |
+| Validation authorisation missing                | Do not execute validation                                            |
+| Unrelated defect discovered                     | Report it separately                                                 |
+| Validation failure                              | Report the result and available evidence                             |
+| Further correction required                     | Request a separate approved proposal                                 |
+| Current task completed                          | Wait for further instructions                                        |
 
 Do not request broader filesystem permissions as a workaround or bypass restrictions through scripts, alternative tools, subprocesses or delegated agents.
 

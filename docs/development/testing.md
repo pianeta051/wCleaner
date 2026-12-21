@@ -8,13 +8,13 @@ It provides a practical reference for selecting appropriate tests, extending exi
 
 Testing evidence is classified as follows:
 
-| Classification | Meaning |
-|---|---|
-| Configured capability | Defined by project configuration |
-| Existing test | A test file or suite exists |
-| Verified assertion | An assertion is present in inspected test code |
-| Executed result | A test was actually executed and its result recorded |
-| Unverified behaviour | Available evidence does not establish the expected behaviour |
+| Classification        | Meaning                                                      |
+| --------------------- | ------------------------------------------------------------ |
+| Configured capability | Defined by project configuration                             |
+| Existing test         | A test file or suite exists                                  |
+| Verified assertion    | An assertion is present in inspected test code               |
+| Executed result       | A test was actually executed and its result recorded         |
+| Unverified behaviour  | Available evidence does not establish the expected behaviour |
 
 The existence of a test does not establish that it passes or provides complete coverage.
 
@@ -26,14 +26,14 @@ See [Architecture](architecture.md) for application structure and [Coding Standa
 
 wCleaner uses different testing approaches across frontend components, frontend services and backend functions.
 
-| Testing area | Existing approach |
-|---|---|
-| React components and pages | Cypress component testing |
-| Frontend services and hooks | Vitest |
-| Backend functions | Vitest and Supertest |
+| Testing area                 | Existing approach                     |
+| ---------------------------- | ------------------------------------- |
+| React components and pages   | Cypress component testing             |
+| Frontend services and hooks  | Vitest                                |
+| Backend functions            | Vitest and Supertest                  |
 | HTTP interactions in Cypress | Cypress interception and shared mocks |
-| Backend AWS dependencies | AWS SDK Client Mock |
-| Reusable frontend test data | Fixtures and model factories |
+| Backend AWS dependencies     | AWS SDK Client Mock                   |
+| Reusable frontend test data  | Fixtures and model factories          |
 
 Select the testing approach used by the closest comparable implementation.
 
@@ -75,15 +75,15 @@ The business and administrative applications have different test setup arrangeme
 
 Existing root scripts include:
 
-| Command | Configured operation |
-|---|---|
-| `yarn test` | Start Vitest using its default execution mode |
-| `yarn test:ci` | Invoke Vitest with `--passWithNoTests` |
-| `yarn cypress:open` | Open Cypress |
-| `yarn cypress:open:component` | Open Cypress component testing |
-| `yarn cypress:run` | Run Cypress in its default E2E mode |
-| `yarn cypress:run:component` | Run Cypress component tests |
-| `yarn --cwd backend/functions test` | Run backend Vitest tests |
+| Command                             | Configured operation                          |
+| ----------------------------------- | --------------------------------------------- |
+| `yarn test`                         | Start Vitest using its default execution mode |
+| `yarn test:ci`                      | Invoke Vitest with `--passWithNoTests`        |
+| `yarn cypress:open`                 | Open Cypress                                  |
+| `yarn cypress:open:component`       | Open Cypress component testing                |
+| `yarn cypress:run`                  | Run Cypress in its default E2E mode           |
+| `yarn cypress:run:component`        | Run Cypress component tests                   |
+| `yarn --cwd backend/functions test` | Run backend Vitest tests                      |
 
 The backend package invokes the root Vitest installation through:
 
@@ -190,15 +190,15 @@ Inspect the relevant Cypress configuration and existing E2E specifications befor
 
 Shared Cypress infrastructure is organised under `cypress/support/`.
 
-| Reference | Responsibility |
-|---|---|
+| Reference                        | Responsibility                                            |
+| -------------------------------- | --------------------------------------------------------- |
 | `component.ts`, `component.d.ts` | Component support, command registration and Cypress types |
-| `TestProviders.tsx` | Shared React providers |
-| `TestProviders.cy.tsx` | Provider infrastructure tests |
-| `mount.tsx` | Shared component mounting |
-| `commands.ts`, `constants.ts` | Custom commands and shared constants |
-| `api/` | HTTP interception and domain mocks |
-| `ui/` | Reusable interactions and assertions |
+| `TestProviders.tsx`              | Shared React providers                                    |
+| `TestProviders.cy.tsx`           | Provider infrastructure tests                             |
+| `mount.tsx`                      | Shared component mounting                                 |
+| `commands.ts`, `constants.ts`    | Custom commands and shared constants                      |
+| `api/`                           | HTTP interception and domain mocks                        |
+| `ui/`                            | Reusable interactions and assertions                      |
 
 ### Shared mounting
 
@@ -214,13 +214,13 @@ The shared composition includes:
 
 `TestProviderOptions` defines:
 
-| Option | Responsibility |
-|---|---|
-| `isAdmin` | Simulated administrator membership |
-| `auth` | Authentication context overrides |
-| `initialEntries` | Initial router entries |
-| `initialIndex` | Initial router position |
-| `swrConfig` | SWR configuration overrides |
+| Option           | Responsibility                     |
+| ---------------- | ---------------------------------- |
+| `isAdmin`        | Simulated administrator membership |
+| `auth`           | Authentication context overrides   |
+| `initialEntries` | Initial router entries             |
+| `initialIndex`   | Initial router position            |
+| `swrConfig`      | SWR configuration overrides        |
 
 `MountWithProvidersOptions` additionally exposes Cypress `mountOptions`.
 
@@ -230,14 +230,14 @@ The default route is `/`.
 
 Located under `cypress/support/ui/`:
 
-| Module | Functionality |
-|---|---|
-| `inputs.ts` | Text and number input helpers |
-| `selects.ts` | Selection and value assertions |
-| `autocomplete.ts` | Autocomplete selection and clearing |
-| `datePicker.ts` | Date selection and clearing |
-| `dialogs.ts` | Dialog interactions |
-| `assertions.ts` | Callback, request and presentation assertions |
+| Module            | Functionality                                 |
+| ----------------- | --------------------------------------------- |
+| `inputs.ts`       | Text and number input helpers                 |
+| `selects.ts`      | Selection and value assertions                |
+| `autocomplete.ts` | Autocomplete selection and clearing           |
+| `datePicker.ts`   | Date selection and clearing                   |
+| `dialogs.ts`      | Dialog interactions                           |
+| `assertions.ts`   | Callback, request and presentation assertions |
 
 `index.ts` provides shared exports.
 
@@ -249,10 +249,10 @@ Inspect helper implementations before relying on assumptions about their selecto
 
 `src/factories/` contains Fishery and Faker-based model factories.
 
-| File | Exports |
-|---|---|
+| File           | Exports                                          |
+| -------------- | ------------------------------------------------ |
 | `customers.ts` | `customerFactory`, `customerToFormValuesFactory` |
-| `job.ts` | `jobFactory` |
+| `job.ts`       | `jobFactory`                                     |
 
 Factory availability does not establish usage across every domain workflow.
 
@@ -314,16 +314,16 @@ Preserve unexpected-request detection when extending mocked scenarios.
 
 `mockApi()` supports:
 
-| Option | Purpose |
-|---|---|
-| `method` | HTTP method; defaults to `GET` |
-| `pathname` | Request pathname |
-| `query` | Optional query matching |
+| Option       | Purpose                            |
+| ------------ | ---------------------------------- |
+| `method`     | HTTP method; defaults to `GET`     |
+| `pathname`   | Request pathname                   |
+| `query`      | Optional query matching            |
 | `statusCode` | Response status; defaults to `200` |
-| `body` | Optional response body |
-| `delay` | Response delay; defaults to zero |
-| `headers` | Additional response headers |
-| `alias` | Cypress intercept alias |
+| `body`       | Optional response body             |
+| `delay`      | Response delay; defaults to zero   |
+| `headers`    | Additional response headers        |
+| `alias`      | Cypress intercept alias            |
 
 The helper matches the configured test hostname and applies shared CORS response headers.
 
@@ -365,16 +365,16 @@ Backend tests are located under `backend/functions/` and use Vitest, Supertest a
 
 `backend/functions/api/src/testing.ts` provides shared test infrastructure:
 
-| Export | Responsibility |
-|---|---|
-| `app` | Test application created through `createApp` |
-| `dynamo`, `cognito` | Mocked AWS clients |
-| `asAdmin`, `asUser`, `asAnonymous` | Controlled caller claims |
-| `resetMocks` | Shared mock initialisation and reset |
-| `seed` | Test entity preparation |
-| `USERS`, `userInfo` | Controlled user information |
-| `NOW`, `T0`, `HOUR` | Shared time references |
-| `customerItem`, `customerJson`, `addressItem` | Entity construction |
+| Export                                        | Responsibility                               |
+| --------------------------------------------- | -------------------------------------------- |
+| `app`                                         | Test application created through `createApp` |
+| `dynamo`, `cognito`                           | Mocked AWS clients                           |
+| `asAdmin`, `asUser`, `asAnonymous`            | Controlled caller claims                     |
+| `resetMocks`                                  | Shared mock initialisation and reset         |
+| `seed`                                        | Test entity preparation                      |
+| `USERS`, `userInfo`                           | Controlled user information                  |
+| `NOW`, `T0`, `HOUR`                           | Shared time references                       |
+| `customerItem`, `customerJson`, `addressItem` | Entity construction                          |
 
 `resetMocks()` resets shared client mocks and restores administrator claims.
 
@@ -438,18 +438,18 @@ Neither establishes effective production permissions or the complete authenticat
 `TestProviders.tsx` creates an SWR cache using:
 
 ```tsx
-useState(() => new Map())
+useState(() => new Map());
 ```
 
 The shared SWR configuration supplies:
 
-| Option | Default testing value |
-|---|---|
-| `provider` | Provider-instance cache |
-| `shouldRetryOnError` | `false` |
-| `revalidateOnFocus` | `false` |
-| `revalidateOnReconnect` | `false` |
-| `dedupingInterval` | `0` |
+| Option                  | Default testing value   |
+| ----------------------- | ----------------------- |
+| `provider`              | Provider-instance cache |
+| `shouldRetryOnError`    | `false`                 |
+| `revalidateOnFocus`     | `false`                 |
+| `revalidateOnReconnect` | `false`                 |
+| `dedupingInterval`      | `0`                     |
 
 The `swrConfig` option can override these settings.
 
@@ -470,14 +470,14 @@ Cache creation is established by the provider implementation. Independent assert
 
 Existing tests address different failure paths across application layers.
 
-| Area | Representative scenario |
-|---|---|
-| Configuration | Missing or invalid configuration values |
-| HTTP transport | Unsuccessful responses and invalid JSON |
-| Authentication client | Cognito errors and network failures |
-| Component interaction | Validation and visible error states |
+| Area                  | Representative scenario                      |
+| --------------------- | -------------------------------------------- |
+| Configuration         | Missing or invalid configuration values      |
+| HTTP transport        | Unsuccessful responses and invalid JSON      |
+| Authentication client | Cognito errors and network failures          |
+| Component interaction | Validation and visible error states          |
 | Backend authorization | Missing identity or insufficient permissions |
-| API interception | Unexpected requests to the test hostname |
+| API interception      | Unexpected requests to the test hostname     |
 
 Shared assertions include:
 
@@ -493,16 +493,16 @@ An error response fixture alone does not establish that the interface handles th
 
 ## 14. Test Organisation and Naming
 
-| Test responsibility | Existing location or naming |
-|---|---|
-| Component and page tests | Colocated `.cy.tsx` files |
-| Frontend Vitest tests | Colocated `.test.ts` files |
-| Backend Vitest tests | `.test.ts` files under `backend/functions/` |
-| Shared Cypress support | `cypress/support/` |
-| Reusable test data | `cypress/fixtures/` |
-| Model factories | `src/factories/` |
-| Domain HTTP mocks | `cypress/support/api/` |
-| Shared UI interactions | `cypress/support/ui/` |
+| Test responsibility      | Existing location or naming                 |
+| ------------------------ | ------------------------------------------- |
+| Component and page tests | Colocated `.cy.tsx` files                   |
+| Frontend Vitest tests    | Colocated `.test.ts` files                  |
+| Backend Vitest tests     | `.test.ts` files under `backend/functions/` |
+| Shared Cypress support   | `cypress/support/`                          |
+| Reusable test data       | `cypress/fixtures/`                         |
+| Model factories          | `src/factories/`                            |
+| Domain HTTP mocks        | `cypress/support/api/`                      |
+| Shared UI interactions   | `cypress/support/ui/`                       |
 
 Existing suites use descriptive scenario names and group related behaviour through `describe` blocks.
 
@@ -516,15 +516,15 @@ See [Coding Standards](coding-standards.md) for general TypeScript and file orga
 
 Run the following commands from the repository root unless otherwise specified.
 
-| Command | Configured operation |
-|---|---|
-| `yarn test` | Start Vitest using its default execution mode |
-| `yarn test:ci` | Invoke Vitest with `--passWithNoTests` |
-| `yarn cypress:open` | Open Cypress |
-| `yarn cypress:open:component` | Open Cypress component testing |
-| `yarn cypress:run` | Run Cypress in its default E2E mode |
-| `yarn cypress:run:component` | Run Cypress component tests |
-| `yarn --cwd backend/functions test` | Run backend Vitest tests |
+| Command                             | Configured operation                          |
+| ----------------------------------- | --------------------------------------------- |
+| `yarn test`                         | Start Vitest using its default execution mode |
+| `yarn test:ci`                      | Invoke Vitest with `--passWithNoTests`        |
+| `yarn cypress:open`                 | Open Cypress                                  |
+| `yarn cypress:open:component`       | Open Cypress component testing                |
+| `yarn cypress:run`                  | Run Cypress in its default E2E mode           |
+| `yarn cypress:run:component`        | Run Cypress component tests                   |
+| `yarn --cwd backend/functions test` | Run backend Vitest tests                      |
 
 The backend package invokes the root Vitest installation through:
 
