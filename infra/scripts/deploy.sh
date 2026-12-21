@@ -129,7 +129,7 @@ if [ -n "$DOMAIN" ]; then
   fi
   echo "Serving the front-end at https://$ENV.$DOMAIN"
   ZONE_ID=$(aws route53 list-hosted-zones-by-name --dns-name "$DOMAIN" \
-    --query "HostedZones[?Name=='$DOMAIN.' && !Config.PrivateZone].Id | [0]" --output text)
+    --query "HostedZones[?Name=='$DOMAIN.' && !(Config.PrivateZone)].Id | [0]" --output text)
   if [ -z "$ZONE_ID" ] || [ "$ZONE_ID" = None ]; then
     echo "No public Route 53 hosted zone for $DOMAIN in account $ACCOUNT" >&2
     exit 1
