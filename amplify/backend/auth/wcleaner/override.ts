@@ -21,5 +21,42 @@ export function override(
     required: true,
   };
 
-  resources.userPool.schema = [customAttribute, email];
+  const commissionPercentage = {
+    attributeDataType: "Number",
+    developerOnlyAttribute: false,
+    mutable: true,
+    name: "commission_percentage",
+    required: false,
+    numberAttributeConstraints: {
+      minValue: "0",
+      maxValue: "100",
+    },
+  };
+
+  const writeAttributes = [
+    "oidc:profile",
+    "email",
+    "phone_number",
+    "address",
+    "custom:color",
+  ];
+
+  const readAttributes = [
+    ...writeAttributes,
+    "email_verified",
+    "phone_number_verified",
+    "custom:commission_percentage",
+  ];
+
+  resources.userPool.schema = [customAttribute, email, commissionPercentage];
+
+  if (!resources.userPoolClient || !resources.userPoolClientWeb) {
+    throw new Error("Missing Cognito user pool clients");
+  }
+
+  resources.userPoolClient.readAttributes = readAttributes;
+  resources.userPoolClient.writeAttributes = writeAttributes;
+
+  resources.userPoolClientWeb.readAttributes = readAttributes;
+  resources.userPoolClientWeb.writeAttributes = writeAttributes;
 }
