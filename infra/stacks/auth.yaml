@@ -109,6 +109,14 @@ Resources:
           AttributeDataType: String
           Mutable: true
           Required: false
+        - Name: commission_percentage
+          AttributeDataType: Number
+          Mutable: true
+          Required: false
+          DeveloperOnlyAttribute: false
+          NumberAttributeConstraints:
+            MinValue: "0"
+            MaxValue: "100"
       AutoVerifiedAttributes: [email]
       UserAttributeUpdateSettings:
         AttributesRequireVerificationBeforeUpdate: [email]
@@ -151,6 +159,21 @@ Resources:
         RefreshToken: days
       EnableTokenRevocation: true
       PreventUserExistenceErrors: LEGACY
+      ReadAttributes:
+        - oidc:profile
+        - email
+        - phone_number
+        - address
+        - custom:color
+        - email_verified
+        - phone_number_verified
+        - custom:commission_percentage
+      WriteAttributes:
+        - oidc:profile
+        - email
+        - phone_number
+        - address
+        - custom:color
 
   AdminGroup:
     Type: AWS::Cognito::UserPoolGroup
