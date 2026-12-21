@@ -16,6 +16,32 @@ Parameters:
     Type: String
     Default: ""
     Description: Comma-separated extra origins the auth emails may link to and the APIs accept (CORS). Can be empty.
+  DomainName:
+    Type: String
+    Default: ""
+    AllowedPattern: "^$|^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$"
+    Description: >-
+      Parent domain (e.g. example.com). Set, the front-end is served at
+      https://<Environment>.<DomainName>; empty, at its *.cloudfront.net URL.
+      Needs a public Route 53 hosted zone for it in this account.
+  # Both filled in by deploy.sh when DomainName is set.
+  HostedZoneId:
+    Type: String
+    Default: ""
+    Description: Route 53 hosted zone of DomainName.
+  CertificateArn:
+    Type: String
+    Default: ""
+    Description: us-east-1 certificate of <Environment>.<DomainName> (wcleaner-<env>-certificate stack).
+
+Rules:
+  DomainNeedsZoneAndCertificate:
+    RuleCondition: !Not [!Equals [!Ref DomainName, ""]]
+    Assertions:
+      - Assert: !Not [!Equals [!Ref HostedZoneId, ""]]
+        AssertDescription: HostedZoneId is required with a DomainName
+      - Assert: !Not [!Equals [!Ref CertificateArn, ""]]
+        AssertDescription: CertificateArn is required with a DomainName
 
 Resources:
   DataStack:
@@ -30,6 +56,9 @@ Resources:
       TemplateURL: stacks/hosting.yaml
       Parameters:
         Environment: !Ref Environment
+        DomainName: !Ref DomainName
+        HostedZoneId: !Ref HostedZoneId
+        CertificateArn: !Ref CertificateArn
   AuthStack:
     Type: AWS::CloudFormation::Stack
     Properties:

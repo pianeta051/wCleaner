@@ -1,4 +1,4 @@
-name: Deploy environment
+name: "Deploy: one environment (called by Deploy)"
 
 # Deploys one GitHub environment, if its DEPLOY_ON variable matches the event
 # that started the run (always, when run by hand). Called by deploy.yml.
@@ -69,6 +69,8 @@ jobs:
         env:
           ENVIRONMENT: ${{ inputs.environment }}
           ALLOWED_REDIRECT_ORIGINS: ${{ vars.ALLOWED_REDIRECT_ORIGINS }}
+          # Usually a repository variable, shared by all environments.
+          DOMAIN_NAME: ${{ vars.DOMAIN_NAME }}
         run: infra/scripts/deploy.sh "$ENVIRONMENT"
 
       - name: Deploy front-end

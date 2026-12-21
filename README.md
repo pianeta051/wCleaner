@@ -125,10 +125,11 @@ They reload on changes. Like the deployed APIs, they answer 401 without a valid 
    3. Pick the **Variables** tab (not Secrets), and click **New repository variable**.
    4. Enter the name and value, then **Add variable**. Repeat for each:
 
-   | Name           | Value                                      |
-   | -------------- | ------------------------------------------ |
-   | `AWS_ROLE_ARN` | The ARN from step 2                        |
-   | `AWS_REGION`   | The region the account was bootstrapped in |
+   | Name           | Value                                         |
+   | -------------- | --------------------------------------------- |
+   | `AWS_ROLE_ARN` | The ARN from step 2                           |
+   | `AWS_REGION`   | The region the account was bootstrapped in    |
+   | `DOMAIN_NAME`  | Optional, see [Custom domain](#custom-domain) |
 
 4. Create the `dev` environment as in [Add an environment](#add-an-environment), with `DEPLOY_ON` = `main` and `ALLOWED_REDIRECT_ORIGINS` = `http://localhost:3000`.
 
@@ -149,6 +150,7 @@ Each GitHub environment of the repo is one copy of the app: its own `wcleaner-<n
    | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
    | `DEPLOY_ON`                | `main`: deploy on every push to `main` (`dev`). `tag`: deploy on every tag push (clients). Not set: only by hand.             |
    | `ALLOWED_REDIRECT_ORIGINS` | Comma-separated extra origins the auth emails may link to and the APIs accept (CORS). `http://localhost:3000` for `dev` only. |
+   | `DOMAIN_NAME`              | Only to override the repo variable ([Custom domain](#custom-domain)). Empty: this environment keeps its `cloudfront.net` URL. |
    | `AWS_ROLE_ARN`             | Only to deploy this environment to a different account than the repo variable's.                                              |
    | `AWS_REGION`               | Same, for the region.                                                                                                         |
 
@@ -156,6 +158,17 @@ Each GitHub environment of the repo is one copy of the app: its own `wcleaner-<n
 4. Deploy it the first time by hand ([below](#from-github-actions-normal-way)), then [create its first admin user](#create-the-first-admin-user).
 
 Deleting the GitHub environment stops deploying it but leaves its stack in AWS.
+
+### Custom domain
+
+With a `DOMAIN_NAME` variable (e.g. `w-cleaner.com`), each environment is served at `https://<env>.<DOMAIN_NAME>`: `dev.w-cleaner.com`, `evil-corp.w-cleaner.com`, ... Set it once as a **repository** variable ([Configure a GitHub repo](#configure-a-github-repo), step 3) and every environment uses it; an environment variable of the same name overrides it. Without it, environments use their `https://<something>.cloudfront.net` URL.
+
+**Requires:** a public Route 53 hosted zone for exactly that domain, in the account the environments deploy to.
+
+On each deploy `deploy.sh` finds the zone, then deploys `wcleaner-<env>-certificate` to **us-east-1** (CloudFront only takes certificates from there, whatever the region of the rest): an ACM certificate for `<env>.<DOMAIN_NAME>`, validated through a DNS record it adds to the zone. The first time, that waits for the certificate to be issued, usually a few minutes. Then `wcleaner-<env>` puts the name on the CloudFront distribution and adds the `A`/`AAAA` records. `AppUrl`, and with it the email links, CORS and the front-end build, switches to the new URL.
+
+- If the zone already has a record for `<env>.<DOMAIN_NAME>` (Amplify may have made some), or another CloudFront distribution uses that name, the deploy fails: remove the old one first.
+- Removing the domain later puts the environment back on its `cloudfront.net` URL; `wcleaner-<env>-certificate` stays in us-east-1 until an admin deletes it.
 
 ## Deploy an environment
 
@@ -199,7 +212,7 @@ The front-end is a static build served from a private S3 bucket through CloudFro
 3. Uploads `build/` to the web bucket: the hashed files in `assets/` first, cached for a year; everything else (`index.html`, ...) with `no-cache`, deleting what's gone. Old `assets/` files are left on purpose, so a tab still open on the previous build keeps working.
 4. Invalidates the CloudFront cache (`/*`) and prints the URL. The invalidation takes a few minutes; the new version can take that long to show up.
 
-**`AppUrl`** is the front-end's URL: `https://<something>.cloudfront.net`, an output of `wcleaner-<env>` (`aws cloudformation describe-stacks --stack-name wcleaner-<env> --query "Stacks[0].Outputs[?OutputKey=='AppUrl'].OutputValue" --output text`). It is **not** a parameter: the stack creates the CloudFront distribution and passes its URL to the auth stack, so the links in the invitation and password reset emails point at the front-end that uses that pool. There's no custom domain yet (`w-cleaner.com` still points at Amplify).
+**`AppUrl`** is the front-end's URL: `https://<env>.<DOMAIN_NAME>` with a [custom domain](#custom-domain), `https://<something>.cloudfront.net` otherwise. It's an output of `wcleaner-<env>` (`aws cloudformation describe-stacks --stack-name wcleaner-<env> --query "Stacks[0].Outputs[?OutputKey=='AppUrl'].OutputValue" --output text`). It is **not** a parameter: the stack creates the CloudFront distribution and passes its URL to the auth stack, so the links in the invitation and password reset emails point at the front-end that uses that pool.
 
 **Locally** (same requirements as [deploying locally](#locally), and permissions to upload to the web bucket and invalidate the distribution, which the deployer role has):
 

@@ -1,0 +1,35 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  wCleaner certificate of one environment's custom domain
+  (wcleaner-<env>-certificate). CloudFront only takes certificates from
+  us-east-1, so this stack lives there whatever the region of wcleaner-<env>.
+  Deployed by infra/scripts/deploy.sh when the environment has a DomainName.
+
+Parameters:
+  Environment:
+    Type: String
+  DomainName:
+    Type: String
+    Description: The parent domain; the certificate is for <Environment>.<DomainName>.
+  HostedZoneId:
+    Type: String
+    Description: Route 53 public hosted zone of DomainName, where the validation record goes.
+
+Resources:
+  Certificate:
+    Type: AWS::CertificateManager::Certificate
+    Properties:
+      DomainName: !Sub ${Environment}.${DomainName}
+      ValidationMethod: DNS
+      # With the zone given, CloudFormation writes the validation record itself
+      # and waits for the certificate to be issued (a few minutes, first time).
+      DomainValidationOptions:
+        - DomainName: !Sub ${Environment}.${DomainName}
+          HostedZoneId: !Ref HostedZoneId
+      Tags:
+        - Key: wcleaner:environment
+          Value: !Ref Environment
+
+Outputs:
+  CertificateArn:
+    Value: !Ref Certificate

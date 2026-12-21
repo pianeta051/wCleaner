@@ -133,6 +133,11 @@ Resources:
                 Effect: Allow
                 Action: cloudformation:ValidateTemplate
                 Resource: "*"
+              # deploy.sh finds the hosted zone of DOMAIN_NAME.
+              - Sid: FindHostedZones
+                Effect: Allow
+                Action: route53:ListHostedZonesByName
+                Resource: "*"
               - Sid: UploadArtifacts
                 Effect: Allow
                 Action:
@@ -304,6 +309,54 @@ Resources:
                   - cloudfront:UpdateOriginAccessControl
                   - cloudfront:DeleteOriginAccessControl
                 Resource: !Sub arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:origin-access-control/*
+        # Custom domains: the us-east-1 certificate (wcleaner-<env>-certificate)
+        # and the DNS records, validation ones included.
+        - PolicyName: domains
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: RequestCertificates
+                Effect: Allow
+                Action:
+                  - acm:RequestCertificate
+                  - acm:AddTagsToCertificate
+                Resource: "*"
+                Condition:
+                  "Null":
+                    aws:RequestTag/wcleaner:environment: "false"
+              - Sid: Certificates
+                Effect: Allow
+                Action:
+                  - acm:DescribeCertificate
+                  - acm:DeleteCertificate
+                  - acm:ListTagsForCertificate
+                  - acm:RemoveTagsFromCertificate
+                Resource: !Sub arn:${AWS::Partition}:acm:us-east-1:${AWS::AccountId}:certificate/*
+                Condition:
+                  "Null":
+                    aws:ResourceTag/wcleaner:environment: "false"
+              - Sid: ListCertificates
+                Effect: Allow
+                Action: acm:ListCertificates
+                Resource: "*"
+              - Sid: ChangeDnsRecords
+                Effect: Allow
+                Action: route53:ChangeResourceRecordSets
+                Resource: !Sub arn:${AWS::Partition}:route53:::hostedzone/*
+                Condition:
+                  ForAllValues:StringEquals:
+                    route53:ChangeResourceRecordSetsRecordTypes:
+                      [A, AAAA, CNAME]
+              - Sid: ReadDnsRecords
+                Effect: Allow
+                Action:
+                  - route53:GetHostedZone
+                  - route53:ListResourceRecordSets
+                Resource: !Sub arn:${AWS::Partition}:route53:::hostedzone/*
+              - Sid: DnsChanges
+                Effect: Allow
+                Action: route53:GetChange
+                Resource: !Sub arn:${AWS::Partition}:route53:::change/*
         - PolicyName: functions
           PolicyDocument:
             Version: "2012-10-17"

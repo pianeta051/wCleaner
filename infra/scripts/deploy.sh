@@ -4,8 +4,10 @@
 # from environment variables, which CI fills from the variables of the GitHub
 # environment <env>:
 #   ALLOWED_REDIRECT_ORIGINS -> AllowedRedirectOrigins
+#   DOMAIN_NAME              -> DomainName (and HostedZoneId, CertificateArn)
 # A variable that isn't set (empty counts as set) keeps the stack's current value,
 # or the template default on the first deploy. CI always sets them all.
+# With a domain it also deploys wcleaner-<env>-certificate to us-east-1 first.
 # Uses whatever AWS credentials and region the CLI is configured with.
 set -euo pipefail
 
@@ -23,18 +25,9 @@ if ! [[ $ENV =~ ^[a-z][a-z0-9-]{0,18}[a-z0-9]$ ]] || [ "$ENV" = bootstrap ]; the
 fi
 
 cd "$(dirname "$0")/../.."
-mkdir -p .build
-PARAMS=.build/params-$ENV.json
-jq -n --arg env "$ENV" '[{ParameterKey: "Environment", ParameterValue: $env}]' >"$PARAMS"
-add_param() {
-  jq --arg key "$1" --arg value "$2" '. + [{ParameterKey: $key, ParameterValue: $value}]' \
-    "$PARAMS" >"$PARAMS.tmp" && mv "$PARAMS.tmp" "$PARAMS"
-}
-if [ -n "${ALLOWED_REDIRECT_ORIGINS+set}" ]; then
-  add_param AllowedRedirectOrigins "$ALLOWED_REDIRECT_ORIGINS"
-fi
-
 STACK=wcleaner-$ENV
+CERT_STACK=wcleaner-$ENV-certificate
+CERT_REGION=us-east-1
 ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
 REGION=$(aws configure get region || true)
 REGION=${AWS_REGION:-${AWS_DEFAULT_REGION:-$REGION}}
@@ -53,17 +46,43 @@ fi
 
 # A stack whose first create failed can't be updated, only deleted. Deleting is
 # an admin action (the deployer role can't), so just say what to do.
-STATUS=$(aws cloudformation describe-stacks --stack-name "$STACK" \
-  --query 'Stacks[0].StackStatus' --output text 2>/dev/null || echo NONE)
-if [ "$STATUS" = ROLLBACK_COMPLETE ]; then
-  cat >&2 <<MSG
-$STACK is in ROLLBACK_COMPLETE (its first create failed), so it can't be updated.
+check_not_rolled_back() {
+  local stack=$1 region=$2 status
+  status=$(aws cloudformation describe-stacks --region "$region" --stack-name "$stack" \
+    --query 'Stacks[0].StackStatus' --output text 2>/dev/null || echo NONE)
+  if [ "$status" = ROLLBACK_COMPLETE ]; then
+    cat >&2 <<MSG
+$stack is in ROLLBACK_COMPLETE (its first create failed), so it can't be updated.
 An admin has to delete it before deploying again:
 
-  aws cloudformation delete-stack --stack-name $STACK
-  aws cloudformation wait stack-delete-complete --stack-name $STACK
+  aws cloudformation delete-stack --region $region --stack-name $stack
+  aws cloudformation wait stack-delete-complete --region $region --stack-name $stack
 MSG
-  exit 1
+    exit 1
+  fi
+}
+check_not_rolled_back "$STACK" "$REGION"
+
+mkdir -p .build
+PARAMS=.build/params-$ENV.json
+jq -n --arg env "$ENV" '[{ParameterKey: "Environment", ParameterValue: $env}]' >"$PARAMS"
+add_param() {
+  jq --arg key "$1" --arg value "$2" '. + [{ParameterKey: $key, ParameterValue: $value}]' \
+    "$PARAMS" >"$PARAMS.tmp" && mv "$PARAMS.tmp" "$PARAMS"
+}
+if [ -n "${ALLOWED_REDIRECT_ORIGINS+set}" ]; then
+  add_param AllowedRedirectOrigins "$ALLOWED_REDIRECT_ORIGINS"
+fi
+
+# The certificate depends on the domain, so unlike the other parameters an unset
+# DOMAIN_NAME is resolved here (to the stack's current one) rather than by
+# CloudFormation.
+if [ -n "${DOMAIN_NAME+set}" ]; then
+  DOMAIN=$DOMAIN_NAME
+else
+  DOMAIN=$(aws cloudformation describe-stacks --stack-name "$STACK" \
+    --query "Stacks[0].Parameters[?ParameterKey=='DomainName'].ParameterValue" --output text 2>/dev/null || true)
+  [ "$DOMAIN" = None ] && DOMAIN=""
 fi
 
 # Prints the FAILED events of a stack since $START, oldest first, and recurses
@@ -100,6 +119,43 @@ aws cloudformation package \
   --s3-bucket "$BUCKET" \
   --s3-prefix "$ENV" \
   --output-template-file .build/main.packaged.yaml
+
+ZONE_ID=""
+CERT_ARN=""
+if [ -n "$DOMAIN" ]; then
+  if ! [[ $DOMAIN =~ ^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$ ]]; then
+    echo "\"$DOMAIN\" isn't a domain name (lowercase, like example.com)" >&2
+    exit 1
+  fi
+  echo "Serving the front-end at https://$ENV.$DOMAIN"
+  ZONE_ID=$(aws route53 list-hosted-zones-by-name --dns-name "$DOMAIN" \
+    --query "HostedZones[?Name=='$DOMAIN.' && !Config.PrivateZone].Id | [0]" --output text)
+  if [ -z "$ZONE_ID" ] || [ "$ZONE_ID" = None ]; then
+    echo "No public Route 53 hosted zone for $DOMAIN in account $ACCOUNT" >&2
+    exit 1
+  fi
+  ZONE_ID=${ZONE_ID#/hostedzone/}
+
+  check_not_rolled_back "$CERT_STACK" "$CERT_REGION"
+  START=$(date -u +%Y-%m-%dT%H:%M:%S)
+  if ! aws cloudformation deploy \
+    --region "$CERT_REGION" \
+    --stack-name "$CERT_STACK" \
+    --template-file infra/certificate.yaml \
+    --role-arn "$EXEC_ROLE" \
+    --no-fail-on-empty-changeset \
+    --parameter-overrides "Environment=$ENV" "DomainName=$DOMAIN" "HostedZoneId=$ZONE_ID"; then
+    echo >&2
+    echo "Failed resources of $CERT_STACK ($CERT_REGION):" >&2
+    AWS_REGION=$CERT_REGION print_failures "$CERT_STACK" "  "
+    exit 1
+  fi
+  CERT_ARN=$(aws cloudformation describe-stacks --region "$CERT_REGION" --stack-name "$CERT_STACK" \
+    --query "Stacks[0].Outputs[?OutputKey=='CertificateArn'].OutputValue" --output text)
+fi
+add_param DomainName "$DOMAIN"
+add_param HostedZoneId "$ZONE_ID"
+add_param CertificateArn "$CERT_ARN"
 
 START=$(date -u +%Y-%m-%dT%H:%M:%S)
 if ! aws cloudformation deploy \

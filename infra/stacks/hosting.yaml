@@ -2,11 +2,21 @@ AWSTemplateFormatVersion: "2010-09-09"
 Description: >-
   wCleaner front-end hosting nested stack: a private S3 bucket served through
   CloudFront (origin access control), with the SPA fallback to index.html. Uses
-  the default *.cloudfront.net domain; a custom domain comes later.
+  <Environment>.<DomainName> when DomainName is set (DNS records in its Route 53
+  zone), the default *.cloudfront.net domain otherwise.
 
 Parameters:
   Environment:
     Type: String
+  DomainName:
+    Type: String
+  HostedZoneId:
+    Type: String
+  CertificateArn:
+    Type: String
+
+Conditions:
+  HasDomain: !Not [!Equals [!Ref DomainName, ""]]
 
 Resources:
   # Unlike the data resources, no Retain: the content is rebuilt on every deploy
@@ -80,6 +90,16 @@ Resources:
         IPV6Enabled: true
         PriceClass: PriceClass_100
         DefaultRootObject: index.html
+        Aliases: !If
+          - HasDomain
+          - [!Sub "${Environment}.${DomainName}"]
+          - !Ref AWS::NoValue
+        ViewerCertificate: !If
+          - HasDomain
+          - AcmCertificateArn: !Ref CertificateArn
+            SslSupportMethod: sni-only
+            MinimumProtocolVersion: TLSv1.2_2021
+          - CloudFrontDefaultCertificate: true
         Origins:
           - Id: web-bucket
             DomainName: !GetAtt WebBucket.RegionalDomainName
@@ -111,10 +131,31 @@ Resources:
         - Key: wcleaner:environment
           Value: !Ref Environment
 
+  DnsRecords:
+    Type: AWS::Route53::RecordSetGroup
+    Condition: HasDomain
+    Properties:
+      HostedZoneId: !Ref HostedZoneId
+      RecordSets:
+        - Name: !Sub ${Environment}.${DomainName}
+          Type: A
+          AliasTarget:
+            DNSName: !GetAtt Distribution.DomainName
+            # The fixed zone of every CloudFront distribution.
+            HostedZoneId: Z2FDTNDATAQYW2
+        - Name: !Sub ${Environment}.${DomainName}
+          Type: AAAA
+          AliasTarget:
+            DNSName: !GetAtt Distribution.DomainName
+            HostedZoneId: Z2FDTNDATAQYW2
+
 Outputs:
   WebBucketName:
     Value: !Ref WebBucket
   DistributionId:
     Value: !Ref Distribution
   AppUrl:
-    Value: !Sub https://${Distribution.DomainName}
+    Value: !If
+      - HasDomain
+      - !Sub https://${Environment}.${DomainName}
+      - !Sub https://${Distribution.DomainName}
