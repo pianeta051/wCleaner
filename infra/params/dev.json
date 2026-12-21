@@ -1,7 +1,0 @@
-[
-  { "ParameterKey": "Environment", "ParameterValue": "dev" },
-  {
-    "ParameterKey": "AllowedRedirectOrigins",
-    "ParameterValue": "http://localhost:3000"
-  }
-]

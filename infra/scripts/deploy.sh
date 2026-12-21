@@ -1,21 +1,37 @@
 #!/usr/bin/env bash
 # Builds, packages and deploys one environment: infra/scripts/deploy.sh <env>
 # The only way to deploy wcleaner-<env>, locally and in CI. Parameter values come
-# from infra/params/<env>.json only; extra overrides are refused on purpose.
+# from environment variables, which CI fills from the variables of the GitHub
+# environment <env>:
+#   ALLOWED_REDIRECT_ORIGINS -> AllowedRedirectOrigins
+# A variable that isn't set (empty counts as set) keeps the stack's current value,
+# or the template default on the first deploy. CI always sets them all.
 # Uses whatever AWS credentials and region the CLI is configured with.
 set -euo pipefail
 
 if [ $# -ne 1 ]; then
-  echo "Usage: $0 <env>   (parameters come from infra/params/<env>.json only)" >&2
+  echo "Usage: $0 <env>" >&2
   exit 1
 fi
 ENV=$1
 
-cd "$(dirname "$0")/../.."
-PARAMS=infra/params/$ENV.json
-if [ ! -f "$PARAMS" ]; then
-  echo "No parameters file $PARAMS" >&2
+# Same rule as the Environment parameter of infra/main.yaml, checked before
+# spending minutes on the build.
+if ! [[ $ENV =~ ^[a-z][a-z0-9-]{0,18}[a-z0-9]$ ]] || [ "$ENV" = bootstrap ]; then
+  echo "\"$ENV\" can't be an environment name: 2 to 20 lowercase letters, digits and hyphens, starting with a letter, not ending with a hyphen, and not \"bootstrap\"." >&2
   exit 1
+fi
+
+cd "$(dirname "$0")/../.."
+mkdir -p .build
+PARAMS=.build/params-$ENV.json
+jq -n --arg env "$ENV" '[{ParameterKey: "Environment", ParameterValue: $env}]' >"$PARAMS"
+add_param() {
+  jq --arg key "$1" --arg value "$2" '. + [{ParameterKey: $key, ParameterValue: $value}]' \
+    "$PARAMS" >"$PARAMS.tmp" && mv "$PARAMS.tmp" "$PARAMS"
+}
+if [ -n "${ALLOWED_REDIRECT_ORIGINS+set}" ]; then
+  add_param AllowedRedirectOrigins "$ALLOWED_REDIRECT_ORIGINS"
 fi
 
 STACK=wcleaner-$ENV
@@ -79,7 +95,6 @@ print_failures() {
 yarn --cwd backend/functions install --frozen-lockfile
 yarn --cwd backend/functions build
 
-mkdir -p .build
 aws cloudformation package \
   --template-file infra/main.yaml \
   --s3-bucket "$BUCKET" \

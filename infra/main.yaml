@@ -2,15 +2,19 @@ AWSTemplateFormatVersion: "2010-09-09"
 Description: >-
   wCleaner environment stack (wcleaner-<env>). Only wires the nested stacks
   together and re-exports the outputs the front-end needs. Deployed with
-  infra/scripts/deploy.sh, with the values from infra/params/<env>.json.
+  infra/scripts/deploy.sh <env>, with the values from the variables of the
+  GitHub environment <env>.
 
 Parameters:
   Environment:
     Type: String
-    AllowedValues: [dev, prod]
+    # 20 characters at most: wcleaner-<env>-files-<account>-<region> must fit
+    # in the 63 of a bucket name.
+    AllowedPattern: "^[a-z][a-z0-9-]{0,18}[a-z0-9]$"
     Description: Label used in resource names, tags and outputs. Nothing branches on it.
   AllowedRedirectOrigins:
     Type: String
+    Default: ""
     Description: Comma-separated extra origins the auth emails may link to and the APIs accept (CORS). Can be empty.
 
 Resources:

@@ -337,8 +337,22 @@ Resources:
                   - iam:UntagRole
                 Resource:
                   - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/wcleaner-lambda/*
-                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/wcleaner-dev-*
-                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/wcleaner-prod-*
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/wcleaner-*
+              # wcleaner-* above would also match this role and the deployer's.
+              - Sid: KeepBootstrapRoles
+                Effect: Deny
+                Action:
+                  - iam:CreateRole
+                  - iam:DeleteRole
+                  - iam:UpdateRole
+                  - iam:UpdateAssumeRolePolicy
+                  - iam:PutRolePolicy
+                  - iam:DeleteRolePolicy
+                  - iam:TagRole
+                  - iam:UntagRole
+                Resource:
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/wcleaner-cfn-execution
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/wcleaner-github-deployer
               - Sid: PassLambdaRoles
                 Effect: Allow
                 Action: iam:PassRole
