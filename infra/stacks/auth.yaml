@@ -109,7 +109,7 @@ Resources:
           AttributeDataType: String
           Mutable: true
           Required: false
-        - Name: commission_percentage
+        - Name: commission_perc
           AttributeDataType: Number
           Mutable: true
           Required: false
@@ -167,7 +167,7 @@ Resources:
         - custom:color
         - email_verified
         - phone_number_verified
-        - custom:commission_percentage
+        - custom:commission_perc
       WriteAttributes:
         - oidc:profile
         - email

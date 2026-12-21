@@ -25,7 +25,7 @@ export function override(
     attributeDataType: "Number",
     developerOnlyAttribute: false,
     mutable: true,
-    name: "commission_percentage",
+    name: "commission_perc",
     required: false,
     numberAttributeConstraints: {
       minValue: "0",
@@ -45,7 +45,7 @@ export function override(
     ...writeAttributes,
     "email_verified",
     "phone_number_verified",
-    "custom:commission_percentage",
+    "custom:commission_perc",
   ];
 
   resources.userPool.schema = [customAttribute, email, commissionPercentage];
