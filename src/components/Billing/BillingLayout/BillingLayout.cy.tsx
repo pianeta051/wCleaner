@@ -110,6 +110,12 @@ const mockSummary = (
     body,
   });
 
+const selectBillingDate = (label: RegExp, date: string) => {
+  setDate(label, date);
+  // Wait for the closing animation before opening another picker.
+  cy.get(".MuiPickersCalendarHeader-switchViewButton").should("not.exist");
+};
+
 const assertDay = (label: RegExp, day: number) =>
   getDateField(label)
     .findByRole("spinbutton", { name: /day/i })
@@ -141,8 +147,8 @@ describe("Billing period", () => {
     mountBilling();
     cy.wait("@february");
     button("Date Range").click();
-    setDate(/^from/i, "28/12/2023");
-    setDate(/^to/i, "03/01/2024");
+    selectBillingDate(/^from/i, "28/12/2023");
+    selectBillingDate(/^to/i, "03/01/2024");
     assertPeriod("01-02-2024", "29-02-2024", "range");
     cy.findByText("Paid (80.0%)").should("exist");
     cy.get("@february.all").should("have.length", 1);
@@ -173,13 +179,12 @@ describe("Billing period", () => {
     cy.wait("@february");
     clearDate(/^to/i);
     button("Apply").should("be.disabled");
-    setDate(/^to/i, "15/02/2024");
-    cy.get(".MuiPickersCalendarHeader-switchViewButton").should("not.exist");
-    setDate(/^from/i, "29/02/2024");
+    selectBillingDate(/^to/i, "15/02/2024");
+    selectBillingDate(/^from/i, "29/02/2024");
     cy.findByText("To must be on or after From.").should("be.visible");
     button("Apply").should("be.disabled");
     assertPeriod("01-02-2024", "29-02-2024", "range");
-    setDate(/^to/i, "29/02/2024");
+    selectBillingDate(/^to/i, "29/02/2024");
     cy.findByText("To must be on or after From.").should("not.exist");
     mockSummary("leapDay", "2024-02-29", "2024-02-29");
     button("Apply").should("be.enabled").click();

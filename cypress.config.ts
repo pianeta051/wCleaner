@@ -1,4 +1,5 @@
 import { defineConfig } from "cypress";
+import svgr from "vite-plugin-svgr";
 
 import {
   TEST_API_URL,
@@ -26,6 +27,7 @@ export default defineConfig({
       bundler: "vite",
 
       viteConfig: {
+        plugins: [svgr()],
         define: {
           "import.meta.env.VITE_API_URL": JSON.stringify(TEST_API_URL),
 

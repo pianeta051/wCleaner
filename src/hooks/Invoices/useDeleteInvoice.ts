@@ -13,7 +13,7 @@ export const useDeleteInvoice = (customerId?: string, jobId?: string) => {
 
   const { trigger, isMutating, error } = useSWRMutation<
     void,
-    unknown,
+    string,
     typeof key,
     void
   >(
@@ -24,7 +24,7 @@ export const useDeleteInvoice = (customerId?: string, jobId?: string) => {
       await deleteJobInvoice(customerId, jobId);
 
       await mutate(["invoice", customerId, jobId], undefined, {
-        populateCache: false,
+        populateCache: true,
         revalidate: false,
       });
 
@@ -36,12 +36,9 @@ export const useDeleteInvoice = (customerId?: string, jobId?: string) => {
     { revalidate: false }
   );
 
-  // @ts-expect-error axios-ish shape
-  const code = error?.response?.data?.error;
-
   return {
     deleteInvoice: trigger,
     loading: isMutating,
-    error: extractErrorCode(code),
+    error: extractErrorCode(error),
   };
 };

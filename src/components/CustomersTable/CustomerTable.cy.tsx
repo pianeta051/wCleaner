@@ -1,39 +1,32 @@
-import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { Customer } from "../../types/types";
+import { Route, Routes } from "react-router-dom";
+import { createTestCustomer } from "../../../cypress/fixtures/customers";
 import { CustomersTable } from "./CustomersTable";
 
-describe("CustomerTable", () => {
-  // Semana que viene: arreglar este test
-  it("calls onEdit when clicking a Edit button", () => {
-    const customers: Customer[] = [
-      {
-        id: "abcd",
-        name: "Carlos",
-        address: "123 Fake St",
-        postcode: "2005",
-        mainTelephone: "+12345",
-        secondTelephone: "+54321",
-        email: "carlos@fake.com",
-        slug: "carlos",
-      },
-    ];
-    cy.mount(
-      <MemoryRouter initialEntries={["/customersTable"]}>
-        <Routes>
-          <Route
-            path="/customersTable"
-            element={<CustomersTable customers={customers} />}
-          />
-        </Routes>
-      </MemoryRouter>
+describe("CustomersTable", () => {
+  it("opens the selected customer details without duplicating slashes", () => {
+    const customer = createTestCustomer({ slug: "/ada-green" });
+    cy.viewport(1280, 900);
+    cy.mountWithProviders(
+      <Routes>
+        <Route path="/" element={<CustomersTable customers={[customer]} />} />
+        <Route
+          path="/admin/customers/ada-green"
+          element={<p>Customer details</p>}
+        />
+      </Routes>
     );
-    cy.findByLabelText("edit customer").click();
-    cy.get("@editHandler").should("have.been.called");
+    cy.findByRole("link", { name: customer.name }).should(
+      "have.attr",
+      "href",
+      "/admin/customers/ada-green"
+    );
+    cy.findByRole("link", { name: customer.name }).click();
+    cy.findByText("Customer details").should("exist");
   });
 
-  it("displays an empty table when the customers list is empty", () => {
-    const customers: Customer[] = [];
-    cy.mount(<CustomersTable customers={customers} />);
-    cy.findByRole("table").should("exist");
+  it("displays the empty state when no customers match", () => {
+    cy.mountWithProviders(<CustomersTable customers={[]} />);
+    cy.findByRole("alert").should("have.text", "No customers found");
+    cy.findByRole("table").should("not.exist");
   });
 });

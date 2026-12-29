@@ -5,15 +5,6 @@ import { getJobInvoice } from "../../services/invoices";
 import { Invoice } from "../../types/types";
 import { extractErrorCode } from "../../services/error";
 
-type ErrorResponseShape = {
-  response?: {
-    status?: number;
-    data?: {
-      error?: string;
-    };
-  };
-};
-
 export const useJobInvoice = (customerId?: string, jobId?: string) => {
   const shouldFetch = useMemo(
     () => !!customerId && !!jobId,
@@ -25,24 +16,22 @@ export const useJobInvoice = (customerId?: string, jobId?: string) => {
     [shouldFetch, customerId, jobId]
   );
 
-  const { data, error, isLoading, mutate } = useSWR<
-    Invoice,
-    ErrorResponseShape
-  >(key, () => getJobInvoice(customerId as string, jobId as string), {
-    revalidateIfStale: false,
-    revalidateOnFocus: false,
-    revalidateOnReconnect: false,
-  });
+  const { data, error, isLoading, mutate } = useSWR<Invoice, string>(
+    key,
+    () => getJobInvoice(customerId as string, jobId as string),
+    {
+      revalidateIfStale: false,
+      revalidateOnFocus: false,
+      revalidateOnReconnect: false,
+    }
+  );
 
-  const formattedError =
-    error?.response?.status === 404
-      ? "INVOICE_NOT_FOUND"
-      : error?.response?.data?.error;
+  const code = extractErrorCode(error);
 
   return {
-    invoice: data,
+    invoice: code === "INVOICE_NOT_FOUND" ? undefined : data,
     loading: isLoading,
-    error: extractErrorCode(formattedError),
+    error: code,
     reload: mutate,
   };
 };
