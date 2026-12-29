@@ -25,10 +25,9 @@ import { UnpaidJobsCard } from "../UnpaidJobsCard";
 import { Outlet, useSearchParams } from "react-router-dom";
 
 dayjs.extend(customParseFormat);
-const UNPAID_PATH = "/admin/billing/unpaid";
 const URL_DATE_FORMAT = "DD-MM-YYYY";
 
-type Period = { start: Dayjs; end: Dayjs };
+export type Period = { start: Dayjs; end: Dayjs };
 type Mode = "month" | "range";
 
 const monthPeriod = (date: Dayjs): Period => ({
@@ -124,6 +123,9 @@ export const BillingLayout = () => {
     !fullMonth || (valid && params.get("mode") === "range") ? "range" : "month";
   const rangeParams = new URLSearchParams(periodParams(period, mode));
 
+  const jobsUrl = (filter: "all" | "paid" | "unpaid") =>
+    `/admin/billing/${filter}?${rangeParams.toString()}#${filter}-jobs`;
+
   useEffect(() => {
     if (!valid) {
       setSearchParams(periodParams(monthPeriod(dayjs()), "month"), {
@@ -201,12 +203,12 @@ export const BillingLayout = () => {
 
             <Grid size={{ xs: 12, md: 5 }} sx={{ minWidth: 0 }}>
               <Stack spacing={2}>
-                <TotalJobsCard start={start} end={end} />
-                <PaidJobsCard start={start} end={end} />
+                <TotalJobsCard start={start} end={end} to={jobsUrl("all")} />
+                <PaidJobsCard start={start} end={end} to={jobsUrl("paid")} />
                 <UnpaidJobsCard
                   start={start}
                   end={end}
-                  to={`${UNPAID_PATH}?${rangeParams.toString()}#unpaid-jobs`}
+                  to={jobsUrl("unpaid")}
                 />
               </Stack>
             </Grid>
@@ -225,7 +227,7 @@ export const BillingLayout = () => {
       {!loading && !error && financialSummary && (
         <WorkerEarnings summary={financialSummary} />
       )}
-      <Outlet />
+      <Outlet context={period} />
     </BillingContainer>
   );
 };

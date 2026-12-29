@@ -1,9 +1,14 @@
 import { Route, Routes, useLocation } from "react-router-dom";
 
 import { BillingLayout } from "./BillingLayout";
-import { UnpaidJobs } from "../../../pages/admin/Billing/UnpaidJobs";
+import { BillingJobs } from "../../../pages/admin/Billing/BillingJobs";
 import type { BillingSummary } from "../../../types/types";
-import { mockApi, setupApiMocks } from "../../../../cypress/support/api";
+import { FIRST_JOB, SECOND_JOB } from "../../../../cypress/fixtures/jobs";
+import {
+  mockApi,
+  mockJobTypes,
+  setupApiMocks,
+} from "../../../../cypress/support/api";
 import {
   clearDate,
   getDateField,
@@ -31,7 +36,9 @@ const mountBilling = (search = "") =>
       <LocationProbe />
       <Routes>
         <Route path={path} element={<BillingLayout />}>
-          <Route path="unpaid" element={<UnpaidJobs />} />
+          <Route path="all" element={<BillingJobs filter="all" />} />
+          <Route path="paid" element={<BillingJobs filter="paid" />} />
+          <Route path="unpaid" element={<BillingJobs filter="unpaid" />} />
         </Route>
       </Routes>
     </>,
@@ -51,12 +58,12 @@ const assertPeriod = (
   start: string,
   end: string,
   mode: "month" | "range",
-  unpaid = false
+  filter?: "all" | "paid" | "unpaid"
 ) => {
   cy.get('[data-cy="location"]').should(($location) => {
     const url = new URL($location.text(), "https://wcleaner.test");
-    expect(url.pathname).to.equal(unpaid ? path + "/unpaid" : path);
-    expect(url.hash).to.equal(unpaid ? "#unpaid-jobs" : "");
+    expect(url.pathname).to.equal(filter ? path + "/" + filter : path);
+    expect(url.hash).to.equal(filter ? "#" + filter + "-jobs" : "");
     expect(Object.fromEntries(url.searchParams)).to.deep.equal({
       start,
       end,
@@ -206,7 +213,7 @@ describe("Billing period", () => {
       end: "2024-01-03",
       isPaid: "false",
     });
-    assertPeriod("28-12-2023", "03-01-2024", "range", true);
+    assertPeriod("28-12-2023", "03-01-2024", "range", "unpaid");
     cy.findByText("No unpaid jobs in this date range.").should("exist");
     button("Month").click();
     cy.wait("@december");
@@ -216,6 +223,126 @@ describe("Billing period", () => {
       isPaid: "false",
     });
     month().should("have.value", "2023-12");
+  });
+
+  describe("Job lists", () => {
+    const paid = { ...SECOND_JOB, date: "2024-02-20", address: "Cash Street" };
+    const unpaid = {
+      ...FIRST_JOB,
+      date: "2024-02-19",
+      address: "Balance Road",
+    };
+    const cards = [
+      { filter: "all", link: /^total/i, heading: "All Jobs" },
+      { filter: "paid", link: /^paid/i, heading: "Paid Jobs" },
+      { filter: "unpaid", link: /^unpaid/i, heading: "Unpaid Jobs" },
+    ] as const;
+
+    beforeEach(() => {
+      mockJobTypes();
+    });
+
+    it("switches filters on mixed pages without changing the applied range", () => {
+      mockApi({
+        alias: "jobs",
+        pathname: "/jobs",
+        body: { jobs: [paid, unpaid] },
+      });
+      mountBilling(february);
+      cy.wait("@february");
+
+      cards.forEach(({ filter, link, heading }) => {
+        cy.findByRole("link", { name: link }).click();
+        cy.wait("@jobs")
+          .its("request.query")
+          .should((query) => {
+            expect(query).to.include({
+              start: "2024-02-01",
+              end: "2024-02-29",
+              order: "desc",
+            });
+            if (filter === "all") {
+              expect(query).not.to.have.property("isPaid");
+            } else {
+              expect(query).to.have.property(
+                "isPaid",
+                String(filter === "paid")
+              );
+            }
+          });
+        assertPeriod("01-02-2024", "29-02-2024", "range", filter);
+        cy.get('section[id$="-jobs"]').should("have.length", 1);
+        cy.findByRole("region", { name: heading }).within(() => {
+          cy.findByText(/Cash Street/).should(
+            filter === "unpaid" ? "not.exist" : "exist"
+          );
+          cy.findByText(/Balance Road/).should(
+            filter === "paid" ? "not.exist" : "exist"
+          );
+        });
+      });
+    });
+
+    it("keeps pagination available when the first page has no paid matches", () => {
+      mockApi({
+        alias: "firstPage",
+        pathname: "/jobs",
+        query: { isPaid: "true" },
+        body: { jobs: [unpaid], nextToken: "page-two" },
+      });
+      mockApi({
+        alias: "secondPage",
+        pathname: "/jobs",
+        query: { isPaid: "true", nextToken: "page-two" },
+        body: { jobs: [paid] },
+      });
+      mountBilling("/paid" + february + "#paid-jobs");
+      cy.wait("@firstPage");
+      cy.findByText("No paid jobs found yet.").should("exist");
+      button("Load more").click();
+      cy.wait("@secondPage");
+      cy.findByText(/Cash Street/).should("exist");
+      cy.findByText(/Balance Road/).should("not.exist");
+      button("Load more").should("not.exist");
+    });
+
+    cards.forEach(({ filter, link, heading }) => {
+      it("scrolls to " + heading + " on mobile even on a repeat click", () => {
+        cy.viewport(375, 667);
+        mockApi({ alias: "jobs", pathname: "/jobs", body: { jobs: [] } });
+        mountBilling(february);
+        cy.wait("@february");
+        const openList = () => {
+          cy.findByRole("link", { name: link }).click();
+          cy.findByRole("heading", { name: heading }).should(($heading) => {
+            const rect = $heading[0].getBoundingClientRect();
+            expect(rect.top).to.be.gte(0);
+            expect(rect.bottom).to.be.lte(667);
+          });
+        };
+        openList();
+        const label = filter === "all" ? "jobs" : filter + " jobs";
+        cy.findByText("No " + label + " in this date range.").should("exist");
+        cy.scrollTo("top");
+        openList();
+      });
+    });
+
+    it("does not request smooth scrolling on desktop", () => {
+      cy.viewport(1280, 900);
+      mockApi({ alias: "jobs", pathname: "/jobs", body: { jobs: [] } });
+      mountBilling(february);
+      cy.wait("@february");
+      cy.window().then((win) => {
+        cy.spy(win.HTMLElement.prototype, "scrollIntoView").as("scroll");
+      });
+      cy.findByRole("link", { name: /^paid/i }).click();
+      cy.findByText("No paid jobs in this date range.").should("exist");
+      cy.get("@scroll").should("not.have.been.calledWith", {
+        behavior: "smooth",
+        block: "start",
+      });
+    });
   });
 
   [
