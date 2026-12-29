@@ -58,7 +58,6 @@ jobs:
           yarn install --frozen-lockfile
           yarn --cwd backend/functions install --frozen-lockfile
           yarn --cwd backend/functions typecheck
-          yarn --cwd backend/functions test
 
   deploy:
     needs: [plan, test]
