@@ -210,7 +210,7 @@ export const TopBar: FC = () => {
               <CalendarMonthIcon />
             </CalendarButton>
           </Tooltip>
-          <OverdueNotifications />
+          {isInGroup("Admin") && <OverdueNotifications />}
           <Tooltip title="Account">
             <UserButton onClick={openUserMenu} aria-label="account">
               <ProfileIcon />
