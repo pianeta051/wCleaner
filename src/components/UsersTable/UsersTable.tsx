@@ -50,6 +50,13 @@ const baseColumns: GridColDef[] = [
     width: 220,
   },
   {
+    field: "commissionPercentage",
+    headerName: "Commission (%)",
+    type: "number",
+    width: 145,
+    valueFormatter: (value) => `${value ?? 0}%`,
+  },
+  {
     field: "color",
     headerName: "Color",
     width: 70,
@@ -147,6 +154,9 @@ export const UsersTable: FC<UsersTableProps> = ({
                         sx={{ wordBreak: "break-word" }}
                       >
                         {user.email}
+                      </Typography>
+                      <Typography variant="body2">
+                        Commission: {user.commissionPercentage ?? 0}%
                       </Typography>
                     </Stack>
 

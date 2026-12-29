@@ -101,7 +101,7 @@ async function confirmUserSignUp(username) {
 // Operations with USER : create, update, delete Disable, enable
 
 async function createUser(user, redirectTo) {
-  const { email, password, color, name } = user;
+  const { email, password, color, name, commissionPercentage } = user;
 
   const params = {
     DesiredDeliveryMediums: ["EMAIL"],
@@ -127,6 +127,12 @@ async function createUser(user, redirectTo) {
   if (name) {
     params.UserAttributes.push({ Name: "name", Value: name });
   }
+  if (commissionPercentage !== undefined) {
+    params.UserAttributes.push({
+      Name: "custom:commission_perc",
+      Value: String(commissionPercentage),
+    });
+  }
   try {
     const command = new AdminCreateUserCommand(params);
     await cognitoClient.send(command);
@@ -140,11 +146,8 @@ async function createUser(user, redirectTo) {
 }
 
 async function updateUser(id, user) {
-  const { email, color, name, password } = user;
-  if (!email && !color && !name && !password) {
-    return;
-  }
-  if (email || color || name) {
+  const { email, color, name, password, commissionPercentage } = user;
+  if (email || color || name || commissionPercentage !== undefined) {
     const params = {
       Username: id,
       UserPoolId: userPoolId,
@@ -161,6 +164,12 @@ async function updateUser(id, user) {
     }
     if (name) {
       params.UserAttributes.push({ Name: "name", Value: name });
+    }
+    if (commissionPercentage !== undefined) {
+      params.UserAttributes.push({
+        Name: "custom:commission_perc",
+        Value: String(commissionPercentage),
+      });
     }
     const command = new AdminUpdateUserAttributesCommand(params);
     await cognitoClient.send(command);

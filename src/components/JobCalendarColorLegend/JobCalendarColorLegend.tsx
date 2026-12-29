@@ -38,6 +38,7 @@ type JobCalendarColorLegendProps = {
   jobs: Job[];
   view?: LegendView;
   onChangeView: (view: LegendView) => void;
+  myEarningsPence?: number;
   jobsLoading?: boolean;
   jobsError?: boolean;
 };
@@ -46,10 +47,11 @@ export const JobCalendarColorLegend: FC<JobCalendarColorLegendProps> = ({
   jobs,
   view = "users",
   onChangeView,
+  myEarningsPence,
   jobsLoading = false,
   jobsError = false,
 }) => {
-  const { isInGroup } = useAuth();
+  const { user: currentUser, isInGroup } = useAuth();
   const isAdmin = isInGroup("Admin");
 
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -58,19 +60,38 @@ export const JobCalendarColorLegend: FC<JobCalendarColorLegendProps> = ({
     undefined
   );
 
-  const assignedUsers = useMemo(() => {
-    const users = new Map<string, JobAssignation>();
-
-    for (const job of jobs) {
-      const user = job.assignedTo;
-
-      if (user && !users.has(user.sub)) {
-        users.set(user.sub, user);
+  const { performanceJobs, assignedUsers } = useMemo(() => {
+    if (isAdmin) {
+      const users = new Map<string, JobAssignation>();
+      for (const job of jobs) {
+        const user = job.assignedTo;
+        if (user && !users.has(user.sub)) users.set(user.sub, user);
       }
+      return {
+        performanceJobs: jobs,
+        assignedUsers: Array.from(users.values()),
+      };
     }
 
-    return Array.from(users.values());
-  }, [jobs]);
+    if (!currentUser?.userId) return { performanceJobs: [], assignedUsers: [] };
+
+    // Both APIs omit assignedTo when returning the signed-in user's own jobs.
+    const assignee: JobAssignation = {
+      sub: currentUser.userId,
+      name: currentUser.attributes?.name,
+      email: currentUser.attributes?.email || currentUser.username,
+      color: currentUser.attributes?.["custom:color"],
+    };
+    const ownJobs = jobs
+      .filter((job) => !job.assignedTo || job.assignedTo.sub === assignee.sub)
+      .map((job) => ({ ...job, assignedTo: assignee }));
+
+    // Commission can still be due after all jobs have been reassigned.
+    return {
+      performanceJobs: ownJobs,
+      assignedUsers: ownJobs.length || myEarningsPence ? [assignee] : [],
+    };
+  }, [currentUser, isAdmin, jobs, myEarningsPence]);
 
   const { jobTypes, error, loading, reload } = useJobTypes();
 
@@ -119,53 +140,14 @@ export const JobCalendarColorLegend: FC<JobCalendarColorLegendProps> = ({
         )}
 
         {view === "users" ? (
-          <>
-            <LegendList>
-              <ListItem disablePadding>
-                <ListItemIcon>
-                  <UserColor color={CANCELED_COLOR} />
-                </ListItemIcon>
-
-                <ListItemText primary="Job Canceled" />
-              </ListItem>
-            </LegendList>
-
-            {isAdmin && (
-              <>
-                <Divider />
-
-                <UserPerformanceContainer>
-                  <Typography variant="h6" fontWeight={700}>
-                    User Performance
-                  </Typography>
-
-                  <Typography variant="body2" color="text.secondary">
-                    Performance for the selected calendar period.
-                  </Typography>
-
-                  {jobsError ? (
-                    <Typography color="error">
-                      Unable to load user performance.
-                    </Typography>
-                  ) : jobsLoading ? (
-                    <CircularProgress size={24} />
-                  ) : assignedUsers.length === 0 ? (
-                    <Typography color="text.secondary">
-                      No assigned jobs for the selected period.
-                    </Typography>
-                  ) : (
-                    assignedUsers.map((user) => (
-                      <UserPerformanceSummary
-                        key={user.sub}
-                        jobs={jobs}
-                        user={user}
-                      />
-                    ))
-                  )}
-                </UserPerformanceContainer>
-              </>
-            )}
-          </>
+          <LegendList>
+            <ListItem disablePadding>
+              <ListItemIcon>
+                <UserColor color={CANCELED_COLOR} />
+              </ListItemIcon>
+              <ListItemText primary="Job Canceled" />
+            </ListItem>
+          </LegendList>
         ) : (
           <>
             {isAdmin && (jobTypes?.length ?? 0) < MAX_JOB_TYPES && (
@@ -225,6 +207,45 @@ export const JobCalendarColorLegend: FC<JobCalendarColorLegendProps> = ({
                 </>
               )}
             </LegendList>
+          </>
+        )}
+
+        {(isAdmin ? view === "users" : Boolean(currentUser?.userId)) && (
+          <>
+            <Divider />
+
+            <UserPerformanceContainer>
+              <Typography variant="h6" fontWeight={700}>
+                {isAdmin ? "User Performance" : "My Performance"}
+              </Typography>
+
+              <Typography variant="body2" color="text.secondary">
+                Performance for the selected calendar period.
+              </Typography>
+
+              {jobsError ? (
+                <Typography color="error">
+                  Unable to load user performance.
+                </Typography>
+              ) : jobsLoading ? (
+                <CircularProgress size={24} />
+              ) : assignedUsers.length === 0 ? (
+                <Typography color="text.secondary">
+                  No assigned jobs for the selected period.
+                </Typography>
+              ) : (
+                assignedUsers.map((user) => (
+                  <UserPerformanceSummary
+                    key={user.sub}
+                    jobs={performanceJobs}
+                    user={user}
+                    myEarningsPence={
+                      isAdmin ? undefined : myEarningsPence ?? null
+                    }
+                  />
+                ))
+              )}
+            </UserPerformanceContainer>
           </>
         )}
       </Wrapper>

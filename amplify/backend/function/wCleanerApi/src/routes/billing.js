@@ -1,8 +1,4 @@
-const {
-  calculateTotalFromPaidJobs,
-  calculateTotalFromUnpaidJobs,
-} = require("../db");
-
+const { getBillingSummary } = require("../db");
 const { mapJobTemporalFilters } = require("../mappers");
 
 const setBillingRoutes = (app) => {
@@ -35,17 +31,11 @@ const setBillingRoutes = (app) => {
       });
     }
 
-    const filters = { start, end };
-
-    const [totalPaidJobs, totalUnpaidJobs] = await Promise.all([
-      calculateTotalFromPaidJobs(filters),
-      calculateTotalFromUnpaidJobs(filters),
-    ]);
-
-    return res.json({
-      totalPaidJobs,
-      totalUnpaidJobs,
-    });
+    try {
+      return res.json(await getBillingSummary({ start, end }));
+    } catch {
+      return res.status(500).json({ error: "Unable to load billing summary" });
+    }
   });
 };
 

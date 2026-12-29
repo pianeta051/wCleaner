@@ -42,7 +42,11 @@ jobsRouter.get("/jobs", async function (req, res) {
   const order = str(req.query.order);
   const exclusiveStartKey = parseToken(nextToken);
   const { userSub, isAdmin } = requireCaller(req);
-  const { items: jobsFromDB, lastEvaluatedKey } = await getJobs(
+  const {
+    items: jobsFromDB,
+    lastEvaluatedKey,
+    myEarningsPence,
+  } = await getJobs(
     {
       start,
       end,
@@ -75,7 +79,7 @@ jobsRouter.get("/jobs", async function (req, res) {
     };
   });
 
-  res.json({ jobs: enrichedJobs, nextToken: responseToken });
+  res.json({ jobs: enrichedJobs, nextToken: responseToken, myEarningsPence });
 });
 
 jobsRouter.get("/jobs/overdue", async function (req, res) {
@@ -242,7 +246,13 @@ jobsRouter.put("/customers/:customerId/jobs/:jobId", async function (req, res) {
 
   const { customerId, jobId } = req.params;
   const updatedJob = mapJobFromRequestBody(req.body);
-  const jobUpdated = await editJobFromCustomer(customerId, jobId, updatedJob);
+  const current = await getJobItem(customerId, jobId);
+  const jobUpdated = await editJobFromCustomer(
+    customerId,
+    jobId,
+    updatedJob,
+    current
+  );
   await updateDueDateForAddress(customerId, jobUpdated.addressId);
 
   res.json({ job: { ...jobUpdated, assignedTo: undefined, id: jobId } });
@@ -275,7 +285,9 @@ jobsRouter.put(
       return;
     }
 
-    await updateJobStatus(customerId, jobId, status).catch(jobNotFound);
+    await updateJobStatus(customerId, jobId, status, jobFromDb).catch(
+      jobNotFound
+    );
     await updateDueDateForAddress(customerId, jobFromDb.address_id.S);
 
     res.json({ status });

@@ -2,6 +2,7 @@ import { FC, useMemo } from "react";
 import { Box, Divider, Typography } from "@mui/material";
 
 import {
+  EarningsPanel,
   PerformanceCard,
   PerformanceHeader,
   UserColorIndicator,
@@ -17,6 +18,7 @@ import { getJobPerformance } from "../../../utils/userJobPerformance";
 type UserPerformanceSummaryProps = {
   jobs: Job[];
   user: JobAssignation;
+  myEarningsPence?: number | null;
 };
 
 const currencyFormatter = new Intl.NumberFormat("en-GB", {
@@ -30,6 +32,7 @@ const formatCurrency = (pence: number): string =>
 export const UserPerformanceSummary: FC<UserPerformanceSummaryProps> = ({
   jobs,
   user,
+  myEarningsPence,
 }) => {
   const { totals } = useMemo(
     () => getJobPerformance(jobs, user.sub),
@@ -75,6 +78,26 @@ export const UserPerformanceSummary: FC<UserPerformanceSummaryProps> = ({
           </MetricValue>
         </Box>
       </RevenueContainer>
+
+      {myEarningsPence !== undefined && (
+        <EarningsPanel>
+          <Typography variant="subtitle2" fontWeight={700}>
+            My Earnings
+          </Typography>
+          {myEarningsPence === null ? (
+            <MetricLabel>Earnings unavailable for this period.</MetricLabel>
+          ) : (
+            <>
+              <MetricValue color="primary.main">
+                {formatCurrency(myEarningsPence)}
+              </MetricValue>
+              <MetricLabel>
+                Commission on completed, paid jobs, including reassigned work.
+              </MetricLabel>
+            </>
+          )}
+        </EarningsPanel>
+      )}
 
       <Divider />
 

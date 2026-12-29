@@ -28,6 +28,14 @@ export const RevenueContainer = styled(Box)(({ theme }) => ({
   marginBottom: theme.spacing(2),
 }));
 
+export const EarningsPanel = styled(Box)(({ theme }) => ({
+  padding: theme.spacing(1.5),
+  marginBottom: theme.spacing(2),
+  borderRadius: theme.shape.borderRadius,
+  backgroundColor: theme.palette.action.hover,
+  borderLeft: `3px solid ${theme.palette.primary.main}`,
+}));
+
 export const StatisticsContainer = styled(Box)(({ theme }) => ({
   display: "grid",
   gridTemplateColumns: "repeat(2, minmax(0, 1fr))",

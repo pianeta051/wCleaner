@@ -68,3 +68,22 @@ export const BillingLegendDot = styled(Box)<{ colorValue: string }>(
     backgroundColor: colorValue,
   })
 );
+
+export const SummaryPanel = styled(Card)(({ theme }) => ({
+  borderRadius: theme.spacing(2),
+  border: `1px solid ${theme.palette.divider}`,
+  boxShadow: "none",
+  fontVariantNumeric: "tabular-nums",
+  padding: theme.spacing(3),
+  [theme.breakpoints.down("sm")]: {
+    padding: theme.spacing(2),
+  },
+}));
+
+export const NetEarningsPanel = styled(Box)(({ theme }) => ({
+  padding: theme.spacing(2),
+  borderRadius: theme.shape.borderRadius,
+  borderLeft: `4px solid ${theme.palette.success.main}`,
+  backgroundColor: theme.palette.action.hover,
+  overflowWrap: "anywhere",
+}));

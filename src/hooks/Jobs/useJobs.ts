@@ -1,38 +1,54 @@
 import useSWRInfinite from "swr/infinite";
-import { getJobs } from "../../services/jobs";
+import { useAuth } from "../../context/AuthContext";
+import { getJobs, type JobsPage } from "../../services/jobs";
 import { extractErrorCode } from "../../services/error";
 import { Job, JobFilters } from "../../types/types";
+
 type KeyFunction = (
   index: number,
-  previousPageData: { jobs: Job[]; nextToken?: string } | null
+  previousPageData: JobsPage | null
 ) =>
   | readonly [
       string,
       JobFilters,
       "desc" | "asc",
       string | undefined,
-      boolean | undefined
+      boolean,
+      string,
+      boolean
     ]
   | null;
 
 export const keyFunctionGenerator =
   (
+    userId: string | undefined,
+    isAdmin: boolean,
     filters: JobFilters,
     order: "desc" | "asc" = "asc",
     paginate = true
   ): KeyFunction =>
   (index, previousPageData) => {
-    if (index > 0 && !previousPageData?.nextToken) {
+    if (!userId || (index > 0 && !previousPageData?.nextToken)) {
       return null;
     }
 
-    return ["jobs", filters, order, previousPageData?.nextToken, paginate];
+    return [
+      "jobs",
+      filters,
+      order,
+      previousPageData?.nextToken,
+      paginate,
+      userId,
+      isAdmin,
+    ];
   };
+
 export const useJobs = (
   filters: JobFilters,
   order: "desc" | "asc" = "asc",
   paginate = true
 ) => {
+  const { user, isInGroup } = useAuth();
   const {
     data,
     error,
@@ -40,15 +56,21 @@ export const useJobs = (
     isValidating: loadingMore,
     setSize,
     mutate,
-  } = useSWRInfinite<{ jobs: Job[]; nextToken?: string }, Error, KeyFunction>(
-    keyFunctionGenerator(filters, order, paginate),
+  } = useSWRInfinite<JobsPage, Error, KeyFunction>(
+    keyFunctionGenerator(
+      user?.userId,
+      isInGroup("Admin"),
+      filters,
+      order,
+      paginate
+    ),
     async ([_operation, filters, order, nextToken, paginate]) =>
       getJobs(filters, order, { nextToken, paginate })
   );
 
   const loadMore = () => setSize((size) => size + 1);
 
-  const jobs: Job[] =
+  const jobs: JobsPage["jobs"] =
     data?.reduce((acc, { jobs }) => {
       return [...acc, ...jobs];
     }, [] as Job[]) ?? [];
@@ -57,6 +79,7 @@ export const useJobs = (
 
   return {
     jobs,
+    myEarningsPence: paginate ? undefined : data?.[0]?.myEarningsPence,
     moreToLoad,
     error: extractErrorCode(error),
     loading,

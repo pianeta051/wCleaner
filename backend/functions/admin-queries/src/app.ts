@@ -31,6 +31,22 @@ const requireAdmin: RequestHandler = (req, _res, next) => {
   next();
 };
 
+const validateCommission: RequestHandler = (req, res, next) => {
+  const value = req.body?.commissionPercentage;
+  if (value === undefined) return next();
+
+  const percentage =
+    typeof value === "number" || (typeof value === "string" && value.trim())
+      ? Number(value)
+      : NaN;
+
+  if (!Number.isFinite(percentage) || percentage < 0 || percentage > 100) {
+    throw new HttpError(400, "Commission must be between 0 and 100");
+  }
+  req.body.commissionPercentage = percentage;
+  next();
+};
+
 const optionalNumber = (value: unknown) =>
   value === undefined || value === "" ? undefined : Number(value);
 
@@ -68,7 +84,7 @@ export const createApp = (claims: ClaimsSource) => {
     res.json(await removeUserFromGroup(username, groupname));
   });
 
-  app.post("/createUser", async (req, res) => {
+  app.post("/createUser", validateCommission, async (req, res) => {
     const { redirectTo, ...user } = req.body ?? {};
     if (!user.email || !user.password) {
       throw new HttpError(400, "email and password are required");
@@ -96,10 +112,14 @@ export const createApp = (claims: ClaimsSource) => {
     res.json(await listGroupsForUser(username, limit, token));
   });
 
-  app.put("/user/:userId", async (req, res) => {
-    await updateUser(req.params.userId, req.body ?? {});
-    res.json({ message: "User updated" });
-  });
+  app.put<{ userId: string }>(
+    "/user/:userId",
+    validateCommission,
+    async (req, res) => {
+      await updateUser(req.params.userId, req.body ?? {});
+      res.json({ message: "User updated" });
+    }
+  );
 
   const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     console.error(err.message);

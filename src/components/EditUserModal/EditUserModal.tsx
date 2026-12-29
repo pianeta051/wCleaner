@@ -43,6 +43,7 @@ export const EditUserModal: FC<EditUserModalProps> = ({
 
   const initialValues: UserFormValues = {
     email: user.email,
+    commissionPercentage: user.commissionPercentage ?? 0,
     password: "",
     color: user.color ?? "#f44336",
     name: user.name ?? "",

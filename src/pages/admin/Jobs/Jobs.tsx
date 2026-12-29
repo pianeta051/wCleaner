@@ -90,7 +90,7 @@ export const JobsPage: FC = () => {
     [currentDate, view]
   );
 
-  const { jobs, error, loading, reload } = useJobs(
+  const { jobs, myEarningsPence, error, loading, reload } = useJobs(
     {
       start: range.start.format("YYYY-MM-DD HH:mm"),
       end: range.end.format("YYYY-MM-DD HH:mm"),
@@ -175,6 +175,7 @@ export const JobsPage: FC = () => {
 
         <JobCalendarColorLegend
           jobs={jobs}
+          myEarningsPence={myEarningsPence}
           view={legendView}
           onChangeView={setLegendView}
           jobsLoading={loading}
