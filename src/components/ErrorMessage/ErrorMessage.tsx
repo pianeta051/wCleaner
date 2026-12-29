@@ -113,10 +113,10 @@ export const ErrorMessage: FC<ErrorMessageProps> = ({ code }) => {
       </Alert>
     );
   }
-  if (code === "CUSTOMER_NOT_EXISTS") {
+  if (code === "CUSTOMER_NOT_EXISTS" || code === "CUSTOMER_NOT_FOUND") {
     return (
       <Alert severity="error">
-        <Typography>This Customer does not exists</Typography>
+        <Typography>This customer does not exist</Typography>
       </Alert>
     );
   }

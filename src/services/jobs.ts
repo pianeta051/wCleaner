@@ -1,6 +1,8 @@
 import {
   BillingFilters,
   BillingSummary,
+  EarningsTotals,
+  FinancialSummaryData,
   Job,
   JobAssignation,
   JobFilters,
@@ -393,11 +395,17 @@ export const getJob = async (
   }
 };
 
+export type JobsPage = {
+  jobs: Job[];
+  nextToken?: string;
+  myEarningsPence?: number;
+};
+
 export const getJobs = async (
   filters: JobFilters,
   order: "asc" | "desc" = "asc",
   { nextToken, paginate }: JobsPaginationArguments = { paginate: true }
-): Promise<{ jobs: Job[]; nextToken?: string }> => {
+): Promise<JobsPage> => {
   try {
     const response = await get("/jobs", {
       ...filters,
@@ -409,7 +417,17 @@ export const getJobs = async (
     if (!Array.isArray(response.jobs) || !response.jobs.every(isJob)) {
       throw "INTERNAL_ERROR";
     }
-    return { jobs: response.jobs, nextToken: response.nextToken };
+    const earnings = response.myEarningsPence;
+    return {
+      jobs: response.jobs,
+      nextToken: response.nextToken,
+      myEarningsPence:
+        typeof earnings === "number" &&
+        Number.isSafeInteger(earnings) &&
+        earnings >= 0
+          ? earnings
+          : undefined,
+    };
   } catch (e) {
     throw "INTERNAL_ERROR";
   }
@@ -454,6 +472,38 @@ export const getJobTypes = async (): Promise<JobType[]> => {
   }
 };
 
+const hasEarningsTotals = (value: unknown): value is EarningsTotals => {
+  if (!value || typeof value !== "object") return false;
+  const totals = value as EarningsTotals;
+  return (
+    [
+      totals.revenuePence,
+      totals.collectedPence,
+      totals.outstandingPence,
+      totals.workerEarningsPence,
+      totals.netEarningsPence,
+    ].every((amount) => Number.isSafeInteger(amount) && amount >= 0) &&
+    totals.outstandingPence === totals.revenuePence - totals.collectedPence &&
+    totals.netEarningsPence ===
+      totals.collectedPence - totals.workerEarningsPence
+  );
+};
+
+const isFinancialSummary = (value: unknown): value is FinancialSummaryData => {
+  if (!hasEarningsTotals(value) || !("workers" in value)) return false;
+  return (
+    Array.isArray(value.workers) &&
+    value.workers.every(
+      (row) =>
+        hasEarningsTotals(row) &&
+        "userSub" in row &&
+        typeof row.userSub === "string" &&
+        "name" in row &&
+        typeof row.name === "string"
+    )
+  );
+};
+
 export const getBillingSummary = async (
   filters: BillingFilters
 ): Promise<BillingSummary> => {
@@ -472,6 +522,9 @@ export const getBillingSummary = async (
     return {
       totalPaidJobs: response.totalPaidJobs,
       totalUnpaidJobs: response.totalUnpaidJobs,
+      financialSummary: isFinancialSummary(response.financialSummary)
+        ? response.financialSummary
+        : undefined,
     };
   } catch {
     throw "INTERNAL_ERROR";

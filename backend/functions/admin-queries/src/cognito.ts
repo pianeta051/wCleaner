@@ -21,6 +21,7 @@ export type NewUser = {
   password: string;
   name?: string;
   color?: string;
+  commissionPercentage?: number;
 };
 
 export type UserChanges = {
@@ -28,6 +29,7 @@ export type UserChanges = {
   password?: string;
   name?: string;
   color?: string;
+  commissionPercentage?: number;
 };
 
 export const addUserToGroup = async (username: string, groupname: string) => {
@@ -56,7 +58,7 @@ export const removeUserFromGroup = async (
 };
 
 export const createUser = async (
-  { email, password, name, color }: NewUser,
+  { email, password, name, color, commissionPercentage }: NewUser,
   redirectTo: string | undefined
 ) => {
   const attributes: AttributeType[] = [
@@ -65,6 +67,12 @@ export const createUser = async (
   ];
   if (color) attributes.push({ Name: "custom:color", Value: color });
   if (name) attributes.push({ Name: "name", Value: name });
+  if (commissionPercentage !== undefined) {
+    attributes.push({
+      Name: "custom:commission_perc",
+      Value: String(commissionPercentage),
+    });
+  }
 
   await client.send(
     new AdminCreateUserCommand({
@@ -83,12 +91,18 @@ export const createUser = async (
 // The email itself is never changed: sending one only marks it verified.
 export const updateUser = async (
   username: string,
-  { email, color, name, password }: UserChanges
+  { email, color, name, password, commissionPercentage }: UserChanges
 ) => {
   const attributes: AttributeType[] = [];
   if (email) attributes.push({ Name: "email_verified", Value: "true" });
   if (color) attributes.push({ Name: "custom:color", Value: color });
   if (name) attributes.push({ Name: "name", Value: name });
+  if (commissionPercentage !== undefined) {
+    attributes.push({
+      Name: "custom:commission_perc",
+      Value: String(commissionPercentage),
+    });
+  }
 
   if (attributes.length) {
     await client.send(

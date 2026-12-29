@@ -4,7 +4,7 @@ export const Overlay = styled(Box)(() => ({
   position: "fixed",
   inset: 0,
 
-  backgroundColor: "rgba(0,0,0,0.45)",
+  pointerEvents: "none",
 
   display: "flex",
   alignItems: "stretch",
@@ -18,6 +18,8 @@ export const Overlay = styled(Box)(() => ({
 
 export const ModalBox = styled(Box)(({ theme }) => ({
   position: "relative",
+
+  pointerEvents: "auto",
 
   width: "100%",
   height: "100dvh",
@@ -43,7 +45,6 @@ export const ModalBox = styled(Box)(({ theme }) => ({
     margin: "auto",
   },
 }));
-
 export const Header = styled(Box)(({ theme }) => ({
   flexShrink: 0,
 

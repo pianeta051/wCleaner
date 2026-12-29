@@ -28,6 +28,7 @@ const {
   getDueCleaningAddresses,
   getCustomersByIds,
   getJob,
+  getJobItem,
   getJobs,
   getJobCustomers,
   getJobType,
@@ -190,8 +191,8 @@ app.get("/jobs", async function (req, res) {
   const order = req.query?.order;
   const exclusiveStartKey = parseToken(nextToken);
   const userSub = req.authData?.userSub;
-  const groups = req.authData?.groups;
-  const isAdmin = groups.includes("Admin");
+  if (!userSub) return res.status(401).json({ error: "Unauthorized" });
+  const isAdmin = req.authData.groups?.includes("Admin");
 
   const paidParameter = req.query?.isPaid;
 
@@ -206,7 +207,11 @@ app.get("/jobs", async function (req, res) {
   const isPaid =
     paidParameter === undefined ? undefined : paidParameter === "true";
 
-  const { items: jobsFromDB, lastEvaluatedKey } = await getJobs(
+  const {
+    items: jobsFromDB,
+    lastEvaluatedKey,
+    myEarningsPence,
+  } = await getJobs(
     { isPaid, start, end, assignedTo: isAdmin ? undefined : userSub },
     order,
     exclusiveStartKey,
@@ -235,7 +240,7 @@ app.get("/jobs", async function (req, res) {
     };
   });
 
-  res.json({ jobs, nextToken: responseToken });
+  res.json({ jobs, nextToken: responseToken, myEarningsPence });
 });
 
 // Get overdue jobs
@@ -402,6 +407,25 @@ app.get("/customers/:customerId/jobs", async function (req, res) {
   }
 });
 
+const jobWriteError = (error, res) => {
+  if (
+    error === "CUSTOMER_NOT_FOUND" ||
+    error.message === "CUSTOMER_NOT_FOUND"
+  ) {
+    return res.status(404).json({ error: "Customer not registered!" });
+  }
+  if (error.name === "ConditionalCheckFailedException" && error.Item) {
+    return res.status(409).json({ error: "JOB_ASSIGNEE_CHANGED" });
+  }
+  if (
+    error === "JOB_NOT_FOUND" ||
+    error.name === "ConditionalCheckFailedException"
+  ) {
+    return res.status(404).json({ error: "Job not found" });
+  }
+  return res.status(500).json({ error: "Unable to save job" });
+};
+
 //Create a Job
 
 app.post("/customers/:customerId/job", async function (req, res) {
@@ -435,13 +459,7 @@ app.post("/customers/:customerId/job", async function (req, res) {
       },
     });
   } catch (error) {
-    if (error.message === "CUSTOMER_NOT_FOUND") {
-      res.status(404).json({
-        error: "Customer not registered!",
-      });
-    } else {
-      throw error;
-    }
+    return jobWriteError(error, res);
   }
 });
 
@@ -455,20 +473,19 @@ app.put("/customers/:customerId/jobs/:jobId", async function (req, res) {
 
   try {
     const { customerId, jobId } = req.params;
-    let updatedJob = req.body;
-    updatedJob = mapJobFromRequestBody(req.body);
-    const jobUpdated = await editJobFromCustomer(customerId, jobId, updatedJob);
+    const updatedJob = mapJobFromRequestBody(req.body);
+    const current = await getJobItem(customerId, jobId);
+    const jobUpdated = await editJobFromCustomer(
+      customerId,
+      jobId,
+      updatedJob,
+      current
+    );
     await updateDueDateForAddress(customerId, jobUpdated.addressId);
 
     res.json({ job: { ...jobUpdated, assignedTo: undefined, id: jobId } });
   } catch (error) {
-    if (error.message === "CUSTOMER_NOT_FOUND") {
-      res.status(404).json({
-        error: "Customer not registered!",
-      });
-    } else {
-      throw error;
-    }
+    return jobWriteError(error, res);
   }
 });
 
@@ -488,13 +505,8 @@ app.put("/customers/:customerId/jobs/:jobId/status", async function (req, res) {
     const userSub = req.authData?.userSub;
     const isAdmin = groups.includes("Admin");
 
-    const jobFromDb = await getJob(customerId, jobId);
+    const jobFromDb = await getJobItem(customerId, jobId);
     const assignedTo = jobFromDb?.assigned_to?.S;
-
-    if (!jobFromDb) {
-      res.status(404).json({ error: "Job not found" });
-      return;
-    }
 
     if (!isAdmin && assignedTo !== userSub) {
       res.status(403).json({ error: "User unauthorized" });
@@ -508,16 +520,12 @@ app.put("/customers/:customerId/jobs/:jobId/status", async function (req, res) {
       return;
     }
 
-    await updateJobStatus(customerId, jobId, status);
+    await updateJobStatus(customerId, jobId, status, jobFromDb);
     await updateDueDateForAddress(customerId, jobFromDb.address_id.S);
 
     res.json({ status });
   } catch (error) {
-    if (error === "JOB_NOT_FOUND") {
-      res.status(404).json({ error: "Job not found" });
-      return;
-    }
-    throw error;
+    return jobWriteError(error, res);
   }
 });
 

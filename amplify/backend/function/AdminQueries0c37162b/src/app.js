@@ -102,6 +102,24 @@ const checkGroup = function (req, res, next) {
 
 app.all("*", checkGroup);
 
+const validateCommission = (req, res, next) => {
+  const value = req.body?.commissionPercentage;
+  if (value === undefined) return next();
+
+  const percentage =
+    typeof value === "number" || (typeof value === "string" && value.trim())
+      ? Number(value)
+      : NaN;
+
+  if (!Number.isFinite(percentage) || percentage < 0 || percentage > 100) {
+    return res
+      .status(400)
+      .json({ message: "Commission must be between 0 and 100" });
+  }
+  req.body.commissionPercentage = percentage;
+  next();
+};
+
 app.post("/addUserToGroup", async (req, res, next) => {
   if (!req.body.username || !req.body.groupname) {
     const err = new Error("username and groupname are required");
@@ -149,7 +167,7 @@ app.post("/removeUserFromGroup", async (req, res, next) => {
   }
 });
 
-app.post("/createUser", async (req, res, next) => {
+app.post("/createUser", validateCommission, async (req, res, next) => {
   if (!req.body.email || !req.body.password) {
     const err = new Error("email and password are required");
     err.statusCode = 400;
@@ -305,7 +323,7 @@ app.get("/listGroupsForUser", async (req, res, next) => {
   }
 });
 
-app.put("/user/:userId", async (req, res, next) => {
+app.put("/user/:userId", validateCommission, async (req, res, next) => {
   try {
     const id = req.params.userId;
     await updateUser(id, req.body);

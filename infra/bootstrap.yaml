@@ -200,6 +200,16 @@ Resources:
                   - cloudformation:DeleteStack
                   - cloudformation:DescribeStacks
                 Resource: !Sub arn:${AWS::Partition}:cloudformation:*:${AWS::AccountId}:stack/wcleaner-*/*
+              - Sid: NestedStackChangeSets
+                Effect: Allow
+                Action:
+                  - cloudformation:CreateChangeSet
+                  - cloudformation:ExecuteChangeSet
+                Resource:
+                  - !Sub arn:${AWS::Partition}:cloudformation:*:${AWS::AccountId}:stack/wcleaner-*-DataStack-*/*
+                  - !Sub arn:${AWS::Partition}:cloudformation:*:${AWS::AccountId}:stack/wcleaner-*-HostingStack-*/*
+                  - !Sub arn:${AWS::Partition}:cloudformation:*:${AWS::AccountId}:stack/wcleaner-*-AuthStack-*/*
+                  - !Sub arn:${AWS::Partition}:cloudformation:*:${AWS::AccountId}:stack/wcleaner-*-ApiStack-*/*
               # Nested stacks are created with the parent's role, so CloudFormation
               # passes this same role on to them. (Built with !Sub: !GetAtt on
               # itself would be a circular dependency.)

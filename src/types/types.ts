@@ -1,8 +1,26 @@
 import { InvoiceFormValues } from "../components/InvoiceForm/InvoiceForm";
 
+export type EarningsTotals = {
+  revenuePence: number;
+  collectedPence: number;
+  outstandingPence: number;
+  workerEarningsPence: number;
+  netEarningsPence: number;
+};
+
+export type WorkerEarningsRow = EarningsTotals & {
+  userSub: string;
+  name: string;
+};
+
+export type FinancialSummaryData = EarningsTotals & {
+  workers: WorkerEarningsRow[];
+};
+
 export type BillingSummary = {
   totalPaidJobs: number;
   totalUnpaidJobs: number;
+  financialSummary?: FinancialSummaryData;
 };
 
 export type BillingFilters = {

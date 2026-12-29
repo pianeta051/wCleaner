@@ -1,5 +1,6 @@
 import {
   AdminGetUserCommand,
+  AdminListGroupsForUserCommand,
   CognitoIdentityProviderClient,
 } from "@aws-sdk/client-cognito-identity-provider";
 import type { AttributeValue } from "@aws-sdk/client-dynamodb";
@@ -41,12 +42,53 @@ export const getCallerInfo = (req: Request): Promise<UserInfo | undefined> => {
 
 const USER_ATTRIBUTES = ["sub", "name", "email", "custom:color"];
 
+const getCognitoUser = (userSub: string) =>
+  cognitoClient.send(
+    new AdminGetUserCommand({
+      UserPoolId: process.env.USER_POOL_ID,
+      Username: userSub,
+    })
+  );
+
+const isAdminUser = async (userSub: string) => {
+  let nextToken: string | undefined;
+  do {
+    const page = await cognitoClient.send(
+      new AdminListGroupsForUserCommand({
+        UserPoolId: process.env.USER_POOL_ID,
+        Username: userSub,
+        NextToken: nextToken,
+      })
+    );
+    if (page.Groups?.some((group) => group.GroupName === "Admin")) return true;
+    nextToken = page.NextToken;
+  } while (nextToken);
+  return false;
+};
+
+// Keep financial attributes out of the user details returned by job endpoints.
+export const getCommissionPercentage = async (userSub: string) => {
+  const { UserAttributes } = await getCognitoUser(userSub);
+  const raw = UserAttributes?.find(
+    (attribute) => attribute.Name === "custom:commission_perc"
+  )?.Value;
+  if (raw === undefined) return "0";
+
+  const percentage = Number(raw);
+  if (
+    !raw.trim() ||
+    !Number.isFinite(percentage) ||
+    percentage < 0 ||
+    percentage > 100
+  ) {
+    throw new Error("Invalid commission percentage");
+  }
+  if (percentage === 0 || (await isAdminUser(userSub))) return "0";
+  return raw;
+};
+
 export const getUserInfo = async (userSub: string) => {
-  const command = new AdminGetUserCommand({
-    UserPoolId: process.env.USER_POOL_ID,
-    Username: userSub,
-  });
-  const response = await cognitoClient.send(command);
+  const response = await getCognitoUser(userSub);
   return response.UserAttributes!.reduce<UserInfo>((acc, { Name, Value }) => {
     if (Name && USER_ATTRIBUTES.includes(Name)) {
       const attrName = Name.startsWith("custom:") ? Name.split(":")[1] : Name;

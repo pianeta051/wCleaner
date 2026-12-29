@@ -51,24 +51,29 @@ export const NewCustomerModal: FC<NewCustomerModalProps> = ({
   };
 
   return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      aria-labelledby="New Customer"
-      aria-describedby="Create a new customer"
-      disableScrollLock
-    >
+    <Modal open={open} onClose={onClose} disableScrollLock>
       <Overlay>
-        <ModalBox>
+        <ModalBox
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="new-customer-modal-title"
+          aria-describedby="new-customer-modal-description"
+        >
           <Header>
             <HeaderText>
               <Typography
+                id="new-customer-modal-title"
                 variant="h6"
                 sx={{ fontWeight: 800, lineHeight: 1.1 }}
               >
                 New Customer
               </Typography>
-              <Typography variant="body2" color="text.secondary">
+
+              <Typography
+                id="new-customer-modal-description"
+                variant="body2"
+                color="text.secondary"
+              >
                 Create a new customer
               </Typography>
             </HeaderText>

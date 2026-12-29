@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { calculateTotalFromJobs } from "../db/billing";
+import { getBillingSummary } from "../db/billing";
 import { requireAdmin, str } from "../http";
 import { mapJobTemporalFilters } from "../mappers";
 
@@ -34,15 +34,5 @@ billingRouter.get("/billing/summary", async function (req, res) {
 
   requireAdmin(req, "Admin access required");
 
-  const filters = { start, end };
-
-  const [totalPaidJobs, totalUnpaidJobs] = await Promise.all([
-    calculateTotalFromJobs({ ...filters, isPaid: true }),
-    calculateTotalFromJobs({ ...filters, isPaid: false }),
-  ]);
-
-  res.json({
-    totalPaidJobs,
-    totalUnpaidJobs,
-  });
+  res.json(await getBillingSummary({ start, end }));
 });

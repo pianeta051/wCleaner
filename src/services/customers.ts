@@ -214,36 +214,43 @@ export const getCustomers = async (
   const { searchInput, outcodeFilter } = filters;
   const { nextToken, disabled, limit = 10 } = pagination;
 
-  const response = await get("/customers", {
-    nextToken,
-    limit,
-    search: searchInput,
-    outcodeFilter: outcodeFilter?.join(","),
-    paginationDisabled: disabled ? "true" : "false",
-  });
+  try {
+    const response = await get("/customers", {
+      nextToken,
+      limit,
+      search: searchInput,
+      outcodeFilter: outcodeFilter?.join(","),
+      paginationDisabled: disabled ? "true" : "false",
+    });
 
-  if (!("customers" in response) || !Array.isArray(response.customers)) {
-    throw "INTERNAL_ERROR";
-  }
-
-  for (const customer of response.customers) {
-    if (!isCustomer(customer)) {
+    if (
+      !response ||
+      typeof response !== "object" ||
+      !("customers" in response) ||
+      !Array.isArray(response.customers)
+    ) {
       throw "INTERNAL_ERROR";
     }
-  }
 
-  if (
-    !("totalCustomers" in response) ||
-    typeof response.totalCustomers !== "number"
-  ) {
+    if (!response.customers.every(isCustomer)) {
+      throw "INTERNAL_ERROR";
+    }
+
+    if (
+      !("totalCustomers" in response) ||
+      typeof response.totalCustomers !== "number"
+    ) {
+      throw "INTERNAL_ERROR";
+    }
+
+    return {
+      customers: response.customers as Customer[],
+      nextToken: response.nextToken as string | undefined,
+      totalCustomers: response.totalCustomers,
+    };
+  } catch {
     throw "INTERNAL_ERROR";
   }
-
-  return {
-    customers: response.customers as Customer[],
-    nextToken: response.nextToken as string | undefined,
-    totalCustomers: response.totalCustomers,
-  };
 };
 
 export const getCustomer = async (slug: string): Promise<Customer> => {

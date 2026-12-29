@@ -1,31 +1,52 @@
-import useSWR from "swr";
-
 import { getCustomerInvoices } from "../../services/invoices";
 import { extractErrorCode } from "../../services/error";
 import { Invoice } from "../../types/types";
 import useSWRInfinite from "swr/infinite";
 
-type CustomerInvoicesKey = [
+type CustomerInvoicesKey = readonly [
   string,
   string,
   string | undefined,
-  boolean | undefined
+  boolean
 ];
+
+type CustomerInvoicesResponse = {
+  invoices: Invoice[];
+  nextToken?: string;
+};
 
 type KeyFunction = (
   index: number,
-  previousPageData: { invoices: Invoice[]; nextToken?: string } | null
-) => readonly [string, string, string | undefined, boolean | undefined] | null;
+  previousPageData: CustomerInvoicesResponse | null
+) => CustomerInvoicesKey | null;
 
 export const keyFunctionGenerator: (
   customerId?: string,
   paginate?: boolean
 ) => KeyFunction =
   (customerId, paginate = true) =>
-  (_index, previousRequest) =>
-    customerId
-      ? ["customer-invoices", customerId, previousRequest?.nextToken, paginate]
-      : null;
+  (index, previousPageData) => {
+    if (!customerId) {
+      return null;
+    }
+
+    // Stop requesting pages when pagination is disabled.
+    if (index > 0 && !paginate) {
+      return null;
+    }
+
+    // Stop requesting pages when the last page has been reached.
+    if (index > 0 && !previousPageData?.nextToken) {
+      return null;
+    }
+
+    return [
+      "customer-invoices",
+      customerId,
+      previousPageData?.nextToken,
+      paginate,
+    ];
+  };
 
 export const useCustomerInvoices = (customerId?: string, paginate = true) => {
   const {
@@ -35,19 +56,15 @@ export const useCustomerInvoices = (customerId?: string, paginate = true) => {
     isValidating: loadingMore,
     setSize,
     mutate,
-  } = useSWRInfinite<
-    { invoices: Invoice[]; nextToken?: string },
-    Error,
-    KeyFunction
-  >(
+  } = useSWRInfinite<CustomerInvoicesResponse, Error, KeyFunction>(
     keyFunctionGenerator(customerId, paginate),
     async (key) => {
-      const [, currentCustomerId, nextToken, paginate] =
+      const [, currentCustomerId, nextToken, shouldPaginate] =
         key as CustomerInvoicesKey;
 
       return getCustomerInvoices(currentCustomerId, {
         nextToken,
-        disabled: !paginate,
+        disabled: !shouldPaginate,
       });
     },
     {
@@ -56,13 +73,17 @@ export const useCustomerInvoices = (customerId?: string, paginate = true) => {
     }
   );
 
-  const loadMore = () => setSize((size) => size + 1);
+  const invoices: Invoice[] = data?.flatMap((page) => page.invoices) ?? [];
 
-  const invoices: Invoice[] =
-    data?.reduce((acc, { invoices }) => {
-      return [...acc, ...invoices];
-    }, [] as Invoice[]) ?? [];
-  const moreToLoad = !!data?.[data.length - 1].nextToken;
+  const moreToLoad = paginate && Boolean(data?.[data.length - 1]?.nextToken);
+
+  const loadMore = () => {
+    if (!moreToLoad || loading || loadingMore) {
+      return;
+    }
+
+    return setSize((size) => size + 1);
+  };
 
   return {
     invoices,

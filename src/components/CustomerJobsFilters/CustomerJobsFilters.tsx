@@ -1,8 +1,9 @@
-import { FC, useRef, useState } from "react";
+import { FC, useId, useState } from "react";
 import { InputLabel, MenuItem, Select } from "@mui/material";
 import dayjs, { Dayjs } from "dayjs";
 
 import { JobFilters } from "../../types/types";
+
 import {
   AddressFormControl,
   AssignedToFormControl,
@@ -30,9 +31,16 @@ export const CustomerJobsFilters: FC<CustomerJobsFiltersProps> = ({
   onChange,
   onClear,
 }) => {
+  const assignedToLabelId = useId();
+  const jobTypeLabelId = useId();
+  const addressLabelId = useId();
+
   const { users } = useUsers();
+
   const { jobTypes = [] } = useJobTypes();
+
   const { addresses = [] } = useCustomerAddresses(customerId);
+
   const [filters, setFilters] = useState<JobFilters>({});
 
   const [, cancelDebounce] = useDebounce(
@@ -47,12 +55,19 @@ export const CustomerJobsFilters: FC<CustomerJobsFiltersProps> = ({
     key: K,
     value: JobFilters[K]
   ) => {
-    const nextFilters: JobFilters = {
-      ...filters,
-      [key]: value,
-    };
+    setFilters((currentFilters) => {
+      const nextFilters = {
+        ...currentFilters,
+      };
 
-    setFilters(nextFilters);
+      if (value === undefined) {
+        delete nextFilters[key];
+      } else {
+        nextFilters[key] = value;
+      }
+
+      return nextFilters;
+    });
   };
 
   const startDateChangeHandler = (value: Dayjs | null) => {
@@ -69,6 +84,21 @@ export const CustomerJobsFilters: FC<CustomerJobsFiltersProps> = ({
     );
   };
 
+  const priceChangeHandler = (key: "minPrice" | "maxPrice", value: string) => {
+    if (value === "") {
+      updateFilter(key, undefined);
+      return;
+    }
+
+    const price = Number(value);
+
+    if (!Number.isFinite(price) || price < 0) {
+      return;
+    }
+
+    updateFilter(key, price);
+  };
+
   const clearFilters = () => {
     cancelDebounce();
     setFilters({});
@@ -83,7 +113,11 @@ export const CustomerJobsFilters: FC<CustomerJobsFiltersProps> = ({
           format="DD/MM/YYYY"
           value={filters.start ? dayjs(filters.start) : null}
           onChange={startDateChangeHandler}
-          slotProps={{ textField: { size: "small" } }}
+          slotProps={{
+            textField: {
+              size: "small",
+            },
+          }}
         />
 
         <DateFilterField
@@ -91,7 +125,11 @@ export const CustomerJobsFilters: FC<CustomerJobsFiltersProps> = ({
           format="DD/MM/YYYY"
           value={filters.end ? dayjs(filters.end) : null}
           onChange={endDateChangeHandler}
-          slotProps={{ textField: { size: "small" } }}
+          slotProps={{
+            textField: {
+              size: "small",
+            },
+          }}
           minDate={filters.start ? dayjs(filters.start) : undefined}
         />
 
@@ -100,7 +138,9 @@ export const CustomerJobsFilters: FC<CustomerJobsFiltersProps> = ({
           type="number"
           size="small"
           value={filters.minPrice ?? ""}
-          onChange={(event) => updateFilter("minPrice", +event.target.value)}
+          onChange={(event) =>
+            priceChangeHandler("minPrice", event.target.value)
+          }
           slotProps={{
             htmlInput: {
               min: 0,
@@ -114,7 +154,9 @@ export const CustomerJobsFilters: FC<CustomerJobsFiltersProps> = ({
           type="number"
           size="small"
           value={filters.maxPrice ?? ""}
-          onChange={(event) => updateFilter("maxPrice", +event.target.value)}
+          onChange={(event) =>
+            priceChangeHandler("maxPrice", event.target.value)
+          }
           slotProps={{
             htmlInput: {
               min: filters.minPrice ?? 0,
@@ -124,9 +166,10 @@ export const CustomerJobsFilters: FC<CustomerJobsFiltersProps> = ({
         />
 
         <AssignedToFormControl size="small">
-          <InputLabel>Assigned To</InputLabel>
+          <InputLabel id={assignedToLabelId}>Assigned To</InputLabel>
 
           <Select
+            labelId={assignedToLabelId}
             label="Assigned To"
             value={filters.assignedTo ?? ""}
             onChange={(event) =>
@@ -144,9 +187,10 @@ export const CustomerJobsFilters: FC<CustomerJobsFiltersProps> = ({
         </AssignedToFormControl>
 
         <JobTypeFormControl size="small">
-          <InputLabel>Job Type</InputLabel>
+          <InputLabel id={jobTypeLabelId}>Job Type</InputLabel>
 
           <Select
+            labelId={jobTypeLabelId}
             label="Job Type"
             value={filters.jobTypeId ?? ""}
             onChange={(event) =>
@@ -164,9 +208,10 @@ export const CustomerJobsFilters: FC<CustomerJobsFiltersProps> = ({
         </JobTypeFormControl>
 
         <AddressFormControl size="small">
-          <InputLabel>Address</InputLabel>
+          <InputLabel id={addressLabelId}>Address</InputLabel>
 
           <Select
+            labelId={addressLabelId}
             label="Address"
             value={filters.addressId ?? ""}
             onChange={(event) =>
@@ -183,7 +228,7 @@ export const CustomerJobsFilters: FC<CustomerJobsFiltersProps> = ({
           </Select>
         </AddressFormControl>
 
-        <ClearButton variant="text" onClick={clearFilters}>
+        <ClearButton type="button" variant="text" onClick={clearFilters}>
           Clear filters
         </ClearButton>
       </FiltersStack>

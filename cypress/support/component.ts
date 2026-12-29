@@ -1,21 +1,43 @@
-// ***********************************************************
-// This example support/component.ts is processed and
-// loaded automatically before your test files.
-//
-// This is a great place to put global configuration and
-// behavior that modifies Cypress.
-//
-// You can change the location of this file or turn off
-// automatically serving support files with the
-// 'supportFile' configuration option.
-//
-// You can read more here:
-// https://on.cypress.io/configuration
-// ***********************************************************
-
-// Import commands.js using ES2015 syntax:
 import "./commands";
 
 import { mount } from "cypress/react";
 
+import { API_URL } from "../../src/services/dataApi";
+import { ADMIN_QUERIES_URL } from "../../src/services/adminQueries";
+import { STORAGE_API_URL } from "../../src/services/files";
+
+import {
+  TEST_HOSTNAME,
+  TEST_API_URL,
+  TEST_ADMIN_QUERIES_URL,
+  TEST_STORAGE_API_URL,
+} from "./constants";
+
+import { mountWithProviders } from "./mount";
+
 Cypress.Commands.add("mount", mount);
+
+Cypress.Commands.add("mountWithProviders", mountWithProviders);
+
+beforeEach(() => {
+  // Ensure that component tests use mocked API endpoints.
+  expect(API_URL).to.equal(TEST_API_URL);
+
+  expect(ADMIN_QUERIES_URL).to.equal(TEST_ADMIN_QUERIES_URL);
+
+  // Prevent storage operations from reaching AWS.
+  expect(STORAGE_API_URL).to.equal(TEST_STORAGE_API_URL);
+
+  // Fail immediately when a storage request is not mocked.
+  cy.intercept(
+    {
+      hostname: TEST_HOSTNAME,
+      pathname: "/files/**",
+    },
+    (request) => {
+      throw new Error(
+        `Unexpected storage request: ${request.method} ${request.url}`
+      );
+    }
+  );
+});

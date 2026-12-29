@@ -86,7 +86,9 @@ Resources:
             Version: "2012-10-17"
             Statement:
               - Effect: Allow
-                Action: cognito-idp:AdminGetUser
+                Action:
+                  - cognito-idp:AdminGetUser
+                  - cognito-idp:AdminListGroupsForUser
                 Resource: !Ref UserPoolArn
       Tags:
         - Key: wcleaner:environment

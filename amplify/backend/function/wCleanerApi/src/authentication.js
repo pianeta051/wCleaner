@@ -14,12 +14,15 @@ const getGroups = async (userSub) => {
     UserPoolId: userPoolId,
     Username: userSub,
   };
-  const command = new AdminListGroupsForUserCommand(params);
-  const result = await cognitoClient.send(command);
-  if (result) {
-    return result.Groups?.map((g) => g.GroupName);
-  }
-  return [];
+  const groups = [];
+  do {
+    const result = await cognitoClient.send(
+      new AdminListGroupsForUserCommand(params)
+    );
+    groups.push(...(result.Groups ?? []).map((group) => group.GroupName));
+    params.NextToken = result.NextToken;
+  } while (params.NextToken);
+  return groups;
 };
 
 const getAuthData = async (req) => {
@@ -47,13 +50,39 @@ const getAuthData = async (req) => {
 };
 
 const USER_ATTRIBUTES = ["sub", "name", "email", "custom:color"];
-const getUserInfo = async (userSub) => {
+const getCognitoUser = (userSub) => {
   const params = {
     UserPoolId: userPoolId,
     Username: userSub,
   };
   const command = new AdminGetUserCommand(params);
-  const response = await cognitoClient.send(command);
+  return cognitoClient.send(command);
+};
+
+// Keep financial attributes out of the user details returned by job endpoints.
+const getCommissionPercentage = async (userSub) => {
+  const { UserAttributes } = await getCognitoUser(userSub);
+  const raw = UserAttributes?.find(
+    (attribute) => attribute.Name === "custom:commission_perc"
+  )?.Value;
+  if (raw === undefined) return "0";
+
+  const percentage = Number(raw);
+  if (
+    !raw.trim() ||
+    !Number.isFinite(percentage) ||
+    percentage < 0 ||
+    percentage > 100
+  ) {
+    throw new Error("Invalid commission percentage");
+  }
+  if (percentage === 0 || (await getGroups(userSub)).includes("Admin"))
+    return "0";
+  return raw;
+};
+
+const getUserInfo = async (userSub) => {
+  const response = await getCognitoUser(userSub);
   return response.UserAttributes.reduce((acc, { Name, Value }) => {
     if (USER_ATTRIBUTES.includes(Name)) {
       const attrName = Name.startsWith("custom:") ? Name.split(":")[1] : Name;
@@ -108,6 +137,7 @@ const getJobUsers = async (jobs) => {
 
 module.exports = {
   getAuthData,
+  getCommissionPercentage,
   getUserInfo,
   getJobUsers,
 };

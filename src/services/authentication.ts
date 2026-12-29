@@ -18,6 +18,7 @@ export type User = {
   email: string;
   name?: string;
   color?: string;
+  commissionPercentage?: number;
   isAdmin: boolean;
 };
 
@@ -25,10 +26,15 @@ type GroupResponse = {
   GroupName: string;
 };
 
+const userPayload = (values: UserFormValues) => ({
+  ...values,
+  commissionPercentage: String(values.commissionPercentage),
+});
+
 export const createUser = async (formValues: UserFormValues): Promise<void> => {
   try {
     await AdminQueries.post("/createUser", {
-      ...formValues,
+      ...userPayload(formValues),
       redirectTo: import.meta.env.VITE_HOST ?? "",
     });
   } catch (error) {
@@ -135,12 +141,15 @@ export const getUsers = async (): Promise<User[]> => {
       const email = findAttributeValue(user, "email");
       const name = findAttributeValue(user, "name");
       const color = findAttributeValue(user, "custom:color");
+      const commissionPercentage = Number(
+        findAttributeValue(user, "custom:commission_perc") ?? 0
+      );
       const isAdmin = user.Groups?.includes("Admin");
 
       if (!id || !email) {
         return null;
       }
-      return { id, email, name, color, isAdmin };
+      return { id, email, name, color, commissionPercentage, isAdmin };
     }).filter((user: User | null) => user !== null);
     return users;
   } catch {
@@ -297,7 +306,7 @@ export const removeUser = async (id: string) => {
 
 export const updateUser = async (id: string, formValues: UserFormValues) => {
   try {
-    await AdminQueries.put("/user/" + id, formValues);
+    await AdminQueries.put("/user/" + id, userPayload(formValues));
   } catch {
     throw "INTERNAL_ERROR";
   }

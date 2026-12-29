@@ -7,6 +7,9 @@ import {
   BillingHeader,
   BillingTitle,
 } from "./BillingLayout.style";
+import { useBillingSummary } from "../../../hooks/billing/useBillingSummary";
+import { FinancialSummary } from "../FinancialSummary";
+import { WorkerEarnings } from "../WorkerEarnings";
 import { BillingChart } from "../Billing/BillingChart";
 import { TotalJobsCard } from "../TotalJobsCard";
 import { PaidJobsCard } from "../PaidJobsCard";
@@ -31,6 +34,11 @@ export const BillingLayout = () => {
 
   const start = range.start.format("YYYY-MM-DD HH:mm");
   const end = range.end.format("YYYY-MM-DD HH:mm");
+
+  const { financialSummary, loading, error } = useBillingSummary({
+    start,
+    end,
+  });
 
   const setSelectedMonth = (yearAndMonth: string) => {
     const d = dayjs(yearAndMonth, "YYYY-MM");
@@ -94,9 +102,18 @@ export const BillingLayout = () => {
         </Grid>
 
         <Grid size={{ xs: 12, lg: 6 }} sx={{ minWidth: 0 }}>
-          <Outlet />
+          <FinancialSummary
+            summary={financialSummary}
+            loading={loading}
+            error={Boolean(error)}
+          />
         </Grid>
       </Grid>
+
+      {!loading && !error && financialSummary && (
+        <WorkerEarnings summary={financialSummary} />
+      )}
+      <Outlet />
     </BillingContainer>
   );
 };

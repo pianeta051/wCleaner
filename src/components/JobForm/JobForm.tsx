@@ -6,7 +6,6 @@ import {
   InputLabel,
   MenuItem,
   Select,
-  TextField,
 } from "@mui/material";
 import { DateField, Field, TimeField } from "./JobForm.style";
 import { Form } from "../Form/Form";
@@ -353,6 +352,8 @@ export const JobForm: FC<JobFormProps> = ({
         >
           {onCancel && (
             <Button
+              type="button"
+              disabled={loading}
               disableFocusRipple
               disableRipple
               style={{ textTransform: "none" }}

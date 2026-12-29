@@ -10,6 +10,7 @@ const {
   TransactWriteItemsCommand,
 } = require("@aws-sdk/client-dynamodb");
 
+const { getCommissionPercentage, getUserInfo } = require("./authentication");
 const { mapCustomer, mapInvoice, mapCleaningAddress } = require("./mappers");
 const {
   formatInvoiceNumber,
@@ -1141,6 +1142,43 @@ const deleteCustomer = async (id) => {
 };
 /// JOBS
 
+// A completed job from before commission tracking keeps zero even after reopening.
+const firstCommission = async (status, assignedTo, current) => {
+  if (current?.commission_percentage || current?.commission_user_sub) return {};
+
+  const historical = current?.status?.S === "completed";
+  if (!historical && status !== "completed") return {};
+
+  const sub = historical ? current?.assigned_to?.S : assignedTo;
+  if (!sub) throw new Error("Missing job assignee");
+  const rate = historical ? "0" : await getCommissionPercentage(sub);
+  return {
+    commission_percentage: { N: rate },
+    commission_user_sub: { S: sub },
+  };
+};
+
+// Save both fields with the status, without overwriting a concurrent completion.
+const prepareCommissionUpdate = async (current, changes, updates, values) => {
+  const previous = current.assigned_to?.S;
+  const commission = await firstCommission(
+    changes.status,
+    changes.assignedTo || previous,
+    current
+  );
+  for (const [field, value] of Object.entries(commission)) {
+    updates.push(`${field} = if_not_exists(${field}, :${field})`);
+    values[`:${field}`] = value;
+  }
+
+  // Reject stale edits if another request changed the assignee after authorization.
+  if (!previous) {
+    return "attribute_exists(PK) AND attribute_not_exists(assigned_to)";
+  }
+  values[":previousAssignee"] = { S: previous };
+  return "attribute_exists(PK) AND assigned_to = :previousAssignee";
+};
+
 //ADD JOB TO CUSTOMER
 
 const addCustomerJob = async (customerId, job, assignedTo) => {
@@ -1171,6 +1209,7 @@ const addCustomerJob = async (customerId, job, assignedTo) => {
       address_id: { S: job.addressId },
 
       status: { S: job.status || "pending" },
+      ...(await firstCommission(job.status, assignedTo)),
       payment_method: { S: job.paymentMethod || "none" },
     },
   };
@@ -1182,7 +1221,7 @@ const addCustomerJob = async (customerId, job, assignedTo) => {
 
 //GET JOBS
 
-const getJob = async (customerId, jobId) => {
+const getJobItem = async (customerId, jobId) => {
   const params = {
     TableName: TABLE_NAME,
     Key: {
@@ -1197,16 +1236,60 @@ const getJob = async (customerId, jobId) => {
   if (!job.Item) {
     throw "JOB_NOT_FOUND";
   }
-  const customer = await getCustomerById(customerId);
-
-  const item = {
-    ...job.Item,
-    customer,
-  };
-  return item;
+  return job.Item;
 };
+
+const getJob = async (customerId, jobId) => {
+  const job = await getJobItem(customerId, jobId);
+  const customer = await getCustomerById(customerId);
+  return { ...job, customer };
+};
+
+// Round each paid job separately. Keep decimal rates exact at half-penny boundaries.
+const commissionPence = (job) => {
+  const payment = job.payment_method?.S;
+  const rate = job.commission_percentage?.N;
+  if (
+    job.status?.S !== "completed" ||
+    !payment ||
+    payment === "none" ||
+    !rate
+  ) {
+    return 0;
+  }
+
+  const pricePence = Math.round(Number(job.price?.N ?? 0) * 100);
+  if (!Number.isSafeInteger(pricePence) || pricePence <= 0) return 0;
+  if (!(Number(rate) > 0 && Number(rate) <= 100)) return 0;
+
+  const [decimal, exponent = "0"] = rate.toLowerCase().split("e");
+  const [whole, fraction = ""] = decimal.split(".");
+  const digits = BigInt(whole + fraction);
+  const scale = fraction.length - Number(exponent) + 2;
+  const divisor = 10n ** BigInt(scale);
+  return Number((BigInt(pricePence) * digits + divisor / 2n) / divisor);
+};
+
+const calendarResults = (items, userSub) => {
+  const myEarningsPence = items.reduce((total, job) => {
+    if (job.commission_user_sub?.S !== userSub) return total;
+    return total + commissionPence(job);
+  }, 0);
+
+  // A previous beneficiary may see the total, never the reassigned job or customer.
+  return {
+    items: items.filter((job) => job.assigned_to?.S === userSub),
+    myEarningsPence,
+  };
+};
+
 const getJobs = async (filters, order, exclusiveStartKey, paginate) => {
   const { start, end, assignedTo, isPaid } = filters;
+  const includeEarnings =
+    !paginate &&
+    start !== undefined &&
+    end !== undefined &&
+    isPaid === undefined;
   const DEFAULT_FILTER_EXPRESSION = "begins_with(#SK, :sk)";
   const params = {
     TableName: TABLE_NAME,
@@ -1239,7 +1322,11 @@ const getJobs = async (filters, order, exclusiveStartKey, paginate) => {
   if (assignedTo) {
     params.ExpressionAttributeNames["#AT"] = "assigned_to";
     params.ExpressionAttributeValues[":assigned_to"] = { S: assignedTo };
-    filterExpressions.push("#AT = :assigned_to");
+    filterExpressions.push(
+      includeEarnings
+        ? "#AT = :assigned_to OR commission_user_sub = :assigned_to"
+        : "#AT = :assigned_to"
+    );
   }
 
   if (start && end) {
@@ -1294,6 +1381,7 @@ const getJobs = async (filters, order, exclusiveStartKey, paginate) => {
     }
   }
 
+  if (assignedTo && includeEarnings) return calendarResults(items, assignedTo);
   return { items, lastEvaluatedKey };
 };
 
@@ -1728,7 +1816,7 @@ const getCustomerJobs = async (
 
 //EDIT JOB
 
-const editJobFromCustomer = async (customerId, jobId, updatedJob) => {
+const editJobFromCustomer = async (customerId, jobId, updatedJob, current) => {
   const params = {
     ExpressionAttributeNames: {},
     ExpressionAttributeValues: {},
@@ -1806,53 +1894,24 @@ const editJobFromCustomer = async (customerId, jobId, updatedJob) => {
     params.ExpressionAttributeNames["#PM"] = "payment_method";
   }
 
+  params.ConditionExpression = await prepareCommissionUpdate(
+    current,
+    updatedJob,
+    updates,
+    params.ExpressionAttributeValues
+  );
+  params.ReturnValuesOnConditionCheckFailure = "ALL_OLD";
   params.UpdateExpression += " " + updates.join(", ");
 
-  const command = new UpdateItemCommand(params);
-  await dynamoClient.send(command);
-
+  await dynamoClient.send(new UpdateItemCommand(params));
   return updatedJob;
 };
 
-// EDITTING STATUS FROM JOB
-
-const updateJobStatus = async (customerId, jobId, status) => {
+const updateJobStatus = async (customerId, jobId, status, current) => {
   if (!customerId || !jobId) {
     throw "INVALID_JOB";
   }
-
-  const params = {
-    TableName: TABLE_NAME,
-    Key: {
-      PK: { S: `customer_${customerId}` },
-      SK: { S: `job_${jobId}` },
-    },
-  };
-
-  let command = new GetItemCommand(params);
-  const job = await dynamoClient.send(command);
-
-  if (!job.Item) {
-    throw "JOB_NOT_FOUND";
-  }
-
-  const updateParams = {
-    TableName: TABLE_NAME,
-    Key: {
-      PK: { S: `customer_${customerId}` },
-      SK: { S: `job_${jobId}` },
-    },
-    UpdateExpression: "SET #ST = :status",
-    ExpressionAttributeNames: {
-      "#ST": "status",
-    },
-    ExpressionAttributeValues: {
-      ":status": { S: status },
-    },
-  };
-
-  command = new UpdateItemCommand(updateParams);
-  await dynamoClient.send(command);
+  await editJobFromCustomer(customerId, jobId, { status }, current);
 };
 
 //DELETE JOB
@@ -2727,32 +2786,80 @@ const makeFreeItemKey = (rawNumber) => ({
   SK: { S: `free_${padInvoice(rawNumber)}` },
 });
 
-const calculateTotalFromPaidJobs = async (filters) => {
-  const { items } = await getJobs(
-    { ...filters, isPaid: true },
-    "asc",
-    undefined,
-    false
-  );
+const emptyTotals = () => ({
+  revenuePence: 0,
+  collectedPence: 0,
+  workerEarningsPence: 0,
+});
 
-  return items.reduce((total, job) => {
-    const price = Number(job.price?.N ?? 0);
-    return total + price;
-  }, 0);
+const summarize = (totals) => ({
+  ...totals,
+  outstandingPence: totals.revenuePence - totals.collectedPence,
+  netEarningsPence: totals.collectedPence - totals.workerEarningsPence,
+});
+
+const workerName = async (sub) => {
+  if (!sub) return "Unassigned";
+  try {
+    const user = await getUserInfo(sub);
+    return user.name || user.email || sub;
+  } catch (error) {
+    // A missing profile must not erase historical earnings.
+    const deleted =
+      error instanceof Error && error.name === "UserNotFoundException";
+    return (deleted ? "Deleted user" : "Unknown user") + " · " + sub.slice(-8);
+  }
 };
 
-const calculateTotalFromUnpaidJobs = async (filters) => {
-  const { items } = await getJobs(
-    { ...filters, isPaid: false },
-    "asc",
-    undefined,
-    false
+const getBillingSummary = async (filters) => {
+  const { items } = await getJobs(filters, "asc", undefined, false);
+  const byWorker = new Map();
+  const totals = emptyTotals();
+  let totalPaidJobs = 0;
+  let totalUnpaidJobs = 0;
+
+  for (const job of items) {
+    const price = Number(job.price?.N ?? 0);
+    const payment = job.payment_method?.S;
+    const paid = Boolean(payment && payment !== "none");
+
+    // Keep the original all-jobs cards in pounds, independent of completion.
+    if (paid) totalPaidJobs += price;
+    if (payment === "none") totalUnpaidJobs += price;
+
+    if (job.status?.S !== "completed") continue;
+    const beneficiary = job.commission_user_sub?.S;
+    const sub = beneficiary || job.assigned_to?.S || "";
+    const worker = byWorker.get(sub) ?? emptyTotals();
+    byWorker.set(sub, worker);
+
+    const pricePence = Math.round(price * 100);
+    const earnings = beneficiary ? commissionPence(job) : 0;
+    for (const row of [worker, totals]) {
+      row.revenuePence += pricePence;
+      if (paid) row.collectedPence += pricePence;
+      row.workerEarningsPence += earnings;
+    }
+  }
+
+  const workers = await Promise.all(
+    Array.from(byWorker, async ([userSub, amounts]) => ({
+      userSub,
+      name: await workerName(userSub),
+      ...summarize(amounts),
+    }))
+  );
+  workers.sort(
+    (a, b) =>
+      b.workerEarningsPence - a.workerEarningsPence ||
+      a.name.localeCompare(b.name)
   );
 
-  return items.reduce((total, job) => {
-    const price = Number(job.price?.N ?? 0);
-    return total + price;
-  }, 0);
+  return {
+    totalPaidJobs,
+    totalUnpaidJobs,
+    financialSummary: { ...summarize(totals), workers },
+  };
 };
 
 module.exports = {
@@ -2761,8 +2868,7 @@ module.exports = {
   addCustomerJob,
   addCustomerNote,
   addJobType,
-  calculateTotalFromPaidJobs,
-  calculateTotalFromUnpaidJobs,
+  getBillingSummary,
   createInvoice,
   deleteAddress,
   editAddress,
@@ -2788,6 +2894,7 @@ module.exports = {
   getCustomerInvoices,
   getCustomersForInvoices,
   getJob,
+  getJobItem,
   getJobCustomers,
   getJobs,
   getJobType,

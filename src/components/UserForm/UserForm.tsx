@@ -27,6 +27,7 @@ import {
 export type UserFormValues = {
   email: string;
   password: string;
+  commissionPercentage: number;
   color: string;
   name: string;
 };
@@ -34,9 +35,16 @@ export type UserFormValues = {
 const EMPTY_FORM: UserFormValues = {
   email: "",
   password: "",
+  commissionPercentage: 0,
   color: "#f44336",
   name: "",
 };
+
+const commissionSchema = yup
+  .number()
+  .required("Enter a commission percentage")
+  .min(0, "Commission must be between 0 and 100")
+  .max(100, "Commission must be between 0 and 100");
 
 const validationSchemaCreate = yup.object<UserFormValues>({
   email: yup.string().email().required(),
@@ -45,6 +53,7 @@ const validationSchemaCreate = yup.object<UserFormValues>({
     .required("Password require.")
     .min(8, "Password is too short - should be 8 chars minimum."),
   color: yup.string().required(),
+  commissionPercentage: commissionSchema,
   name: yup.string(),
 });
 
@@ -52,6 +61,7 @@ const validationSchemaUpdate = yup.object<UserFormValues>({
   email: yup.string().email().required(),
   password: yup.string(),
   color: yup.string().required(),
+  commissionPercentage: commissionSchema,
   name: yup.string(),
 });
 
@@ -136,6 +146,26 @@ export const UserForm: FC<UserFormProps> = ({
           onBlur={formik.handleBlur}
           error={!!(formik.touched.name && formik.errors.name)}
           helperText={formik.touched.name ? (formik.errors.name as string) : ""}
+        />
+
+        <TextField
+          fullWidth
+          label="Commission (%)"
+          name="commissionPercentage"
+          type="number"
+          margin="normal"
+          slotProps={{ htmlInput: { step: "any" } }}
+          onChange={formik.handleChange}
+          onBlur={formik.handleBlur}
+          value={formik.values.commissionPercentage}
+          error={Boolean(
+            formik.touched.commissionPercentage &&
+              formik.errors.commissionPercentage
+          )}
+          helperText={
+            formik.touched.commissionPercentage &&
+            formik.errors.commissionPercentage
+          }
         />
 
         <PasswordInput

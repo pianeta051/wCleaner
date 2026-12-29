@@ -9,7 +9,8 @@ import {
 } from "@aws-sdk/client-dynamodb";
 import { randomUUID } from "node:crypto";
 import dayjs from "dayjs";
-import { BadRequestError, NotFoundError } from "../errors";
+import { getCommissionPercentage } from "../authentication";
+import { BadRequestError, ConflictError, NotFoundError } from "../errors";
 import type {
   CleaningAddress,
   Customer,
@@ -37,6 +38,52 @@ import { getCustomerById } from "./customers";
 import { customerPk, JOB_SK_PREFIX, jobSk } from "./keys";
 import { readAll, readPage, type SendPage } from "./paginate";
 
+// A completed job from before commission tracking keeps zero even after reopening.
+const firstCommission = async (
+  status: string | undefined,
+  assignedTo: string | undefined,
+  current?: Item
+): Promise<Item> => {
+  if (current?.commission_percentage || current?.commission_user_sub) return {};
+
+  const historical = current?.status?.S === "completed";
+  if (!historical && status !== "completed") return {};
+
+  const sub = historical ? current?.assigned_to?.S : assignedTo;
+  if (!sub) throw new Error("Missing job assignee");
+  const rate = historical ? "0" : await getCommissionPercentage(sub);
+  return {
+    commission_percentage: { N: rate },
+    commission_user_sub: { S: sub },
+  };
+};
+
+// Save both fields with the status, without overwriting a concurrent completion.
+const prepareCommissionUpdate = async (
+  current: Item,
+  changes: JobChanges,
+  updates: string[],
+  values: Item
+) => {
+  const previous = current.assigned_to?.S;
+  const commission = await firstCommission(
+    changes.status,
+    changes.assignedTo || previous,
+    current
+  );
+  for (const [field, value] of Object.entries(commission)) {
+    updates.push(`${field} = if_not_exists(${field}, :${field})`);
+    values[`:${field}`] = value;
+  }
+
+  // Reject stale edits if another request changed the assignee after authorization.
+  if (!previous) {
+    return "attribute_exists(PK) AND attribute_not_exists(assigned_to)";
+  }
+  values[":previousAssignee"] = { S: previous };
+  return "attribute_exists(PK) AND assigned_to = :previousAssignee";
+};
+
 export const addCustomerJob = async (
   customerId: string,
   job: JobInput,
@@ -54,6 +101,7 @@ export const addCustomerJob = async (
         PK: { S: customerPk(customerId) },
         SK: { S: jobSk(jobId) },
         assigned_to: { S: assignedTo! },
+        ...(await firstCommission(job.status, assignedTo)),
         start: { N: job.start.toString() },
         end: { N: job.end.toString() },
         price: { N: job.price!.toString() },
@@ -100,13 +148,56 @@ export const getJob = async (
   return Object.assign({}, job, { customer });
 };
 
+// Round each paid job separately. Keep decimal rates exact at half-penny boundaries.
+export const commissionPence = (job: Item): number => {
+  const payment = job.payment_method?.S;
+  const rate = job.commission_percentage?.N;
+  if (
+    job.status?.S !== "completed" ||
+    !payment ||
+    payment === "none" ||
+    !rate
+  ) {
+    return 0;
+  }
+
+  const pricePence = Math.round(Number(job.price?.N ?? 0) * 100);
+  if (!Number.isSafeInteger(pricePence) || pricePence <= 0) return 0;
+  if (!(Number(rate) > 0 && Number(rate) <= 100)) return 0;
+
+  const [decimal, exponent = "0"] = rate.toLowerCase().split("e");
+  const [whole, fraction = ""] = decimal.split(".");
+  const digits = BigInt(whole + fraction);
+  const scale = fraction.length - Number(exponent) + 2;
+  const divisor = 10n ** BigInt(scale);
+  return Number((BigInt(pricePence) * digits + divisor / 2n) / divisor);
+};
+
+const calendarResults = (items: Item[], userSub: string) => {
+  const myEarningsPence = items.reduce((total, job) => {
+    if (job.commission_user_sub?.S !== userSub) return total;
+    return total + commissionPence(job);
+  }, 0);
+
+  // A previous beneficiary may see the total, never the reassigned job or customer.
+  return {
+    items: items.filter((job) => job.assigned_to?.S === userSub),
+    myEarningsPence,
+  };
+};
+
 export const getJobs = async (
   filters: JobFilters,
   order: string | undefined,
   exclusiveStartKey: Item | undefined,
   paginate: boolean
-): Promise<Paginated> => {
+): Promise<Paginated & { myEarningsPence?: number }> => {
   const { start, end, assignedTo, isPaid } = filters;
+  const includeEarnings =
+    !paginate &&
+    start !== undefined &&
+    end !== undefined &&
+    isPaid === undefined;
   const DEFAULT_FILTER_EXPRESSION = "begins_with(#SK, :sk)";
   const names: Record<string, string> = {
     "#SK": "SK",
@@ -141,7 +232,11 @@ export const getJobs = async (
   if (assignedTo) {
     names["#AT"] = "assigned_to";
     values[":assigned_to"] = { S: assignedTo };
-    filterExpressions.push("#AT = :assigned_to");
+    filterExpressions.push(
+      includeEarnings
+        ? "#AT = :assigned_to OR commission_user_sub = :assigned_to"
+        : "#AT = :assigned_to"
+    );
   }
 
   if (start && end) {
@@ -169,7 +264,10 @@ export const getJobs = async (
     dynamoClient.send(new QueryCommand({ ...params, ...page }));
 
   if (!paginate) {
-    return { items: await readAll(send) };
+    const items = await readAll(send);
+    return assignedTo && includeEarnings
+      ? calendarResults(items, assignedTo)
+      : { items };
   }
 
   return readPage(send, { startKey: exclusiveStartKey, limit: PAGE_SIZE });
@@ -335,7 +433,8 @@ export const getCustomerJobs = async (
 export const editJobFromCustomer = async (
   customerId: string,
   jobId: string,
-  updatedJob: JobChanges
+  updatedJob: JobChanges,
+  current: Item
 ): Promise<JobChanges> => {
   const names: Record<string, string> = {};
   const values: Item = {};
@@ -389,31 +488,12 @@ export const editJobFromCustomer = async (
     names["#PM"] = "payment_method";
   }
 
-  await dynamoClient.send(
-    new UpdateItemCommand({
-      ExpressionAttributeNames: names,
-      ExpressionAttributeValues: values,
-      Key: {
-        PK: { S: customerPk(customerId) },
-        SK: { S: jobSk(jobId) },
-      },
-      TableName: tableName(),
-      UpdateExpression: "SET " + updates.join(", "),
-    })
+  const condition = await prepareCommissionUpdate(
+    current,
+    updatedJob,
+    updates,
+    values
   );
-
-  return updatedJob;
-};
-
-export const updateJobStatus = async (
-  customerId: string,
-  jobId: string,
-  status: string
-): Promise<void> => {
-  if (!customerId || !jobId) {
-    throw new BadRequestError("INVALID_JOB");
-  }
-
   try {
     await dynamoClient.send(
       new UpdateItemCommand({
@@ -422,22 +502,33 @@ export const updateJobStatus = async (
           PK: { S: customerPk(customerId) },
           SK: { S: jobSk(jobId) },
         },
-        UpdateExpression: "SET #ST = :status",
-        ConditionExpression: "attribute_exists(PK)",
-        ExpressionAttributeNames: {
-          "#ST": "status",
-        },
-        ExpressionAttributeValues: {
-          ":status": { S: status },
-        },
+        UpdateExpression: "SET " + updates.join(", "),
+        ConditionExpression: condition,
+        ExpressionAttributeNames: names,
+        ExpressionAttributeValues: values,
+        ReturnValuesOnConditionCheckFailure: "ALL_OLD",
       })
     );
   } catch (error) {
     if (error instanceof ConditionalCheckFailedException) {
+      if (error.Item) throw new ConflictError("JOB_ASSIGNEE_CHANGED");
       throw new NotFoundError("JOB_NOT_FOUND");
     }
     throw error;
   }
+  return updatedJob;
+};
+
+export const updateJobStatus = async (
+  customerId: string,
+  jobId: string,
+  status: string,
+  current: Item
+): Promise<void> => {
+  if (!customerId || !jobId) {
+    throw new BadRequestError("INVALID_JOB");
+  }
+  await editJobFromCustomer(customerId, jobId, { status }, current);
 };
 
 export const deleteJobFromCustomer = async (
