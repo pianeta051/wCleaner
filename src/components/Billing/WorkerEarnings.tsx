@@ -44,7 +44,7 @@ export const WorkerEarnings = ({
         deducted.
       </Typography>
       {!summary.workers.length ? (
-        <Typography>No completed jobs this month.</Typography>
+        <Typography>No completed jobs during the selected period.</Typography>
       ) : compact ? (
         rows.map((row) => (
           <Stack
