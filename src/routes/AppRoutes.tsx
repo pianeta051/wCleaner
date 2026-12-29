@@ -23,7 +23,7 @@ import { InvoicesList } from "../pages/admin/invoices/InvoicesList/InvoicesList"
 import { InvoiceSettingsPage } from "../pages/admin/invoices/InvoiceSettingsPage/InvoiceSettingsPage";
 import { DueCleanings } from "../pages/admin/customers/addresses/DueCleanings";
 import { BillingLayout } from "../components/Billing/BillingLayout/BillingLayout";
-import { UnpaidJobs } from "../pages/admin/Billing/UnpaidJobs";
+import { BillingJobs } from "../pages/admin/Billing/BillingJobs";
 
 export const AppRoutes: FC = () => {
   const { isInGroup } = useAuth();
@@ -126,7 +126,9 @@ export const AppRoutes: FC = () => {
           }
         >
           <Route index element={<></>} />
-          <Route path="unpaid" element={<UnpaidJobs />} />
+          <Route path="all" element={<BillingJobs filter="all" />} />
+          <Route path="paid" element={<BillingJobs filter="paid" />} />
+          <Route path="unpaid" element={<BillingJobs filter="unpaid" />} />
         </Route>
 
         <Route

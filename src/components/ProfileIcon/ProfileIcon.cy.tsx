@@ -1,40 +1,14 @@
-import { AuthContextData, AuthContext } from "../../context/AuthContext";
-
-import { CognitoUserWithAttributes } from "../../services/authentication";
-import { CognitoUser, CognitoUserPool } from "amazon-cognito-identity-js";
 import { ProfileIcon } from "./ProfileIcon";
 
 describe("ProfileIcon", () => {
   const setup = (name?: string, email?: string) => {
-    const user: CognitoUserWithAttributes = new CognitoUser({
-      Username: "test",
-      Pool: new CognitoUserPool({
-        UserPoolId: "eu-west-1_test",
-        ClientId: "test",
-      }),
+    const attributes: Record<string, string> = {};
+    if (name) attributes.name = name;
+    if (email) attributes.email = email;
+
+    cy.mountWithProviders(<ProfileIcon />, {
+      auth: { user: { username: "test", userId: "test", attributes } },
     });
-
-    user.attributes = {};
-    if (name) {
-      user.attributes.name = name;
-    }
-    if (email) {
-      user.attributes.email = email;
-    }
-
-    const value: AuthContextData = {
-      user,
-      authStatus: "authenticated",
-      logOut: cy.stub(),
-      logIn: cy.stub(),
-      isInGroup: cy.stub().returns(true),
-    };
-
-    cy.mount(
-      <AuthContext.Provider value={value}>
-        <ProfileIcon />
-      </AuthContext.Provider>
-    );
   };
 
   it("show first letter in Capital when the user has name but no email", () => {

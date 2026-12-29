@@ -36,7 +36,7 @@ export const FinancialSummary = ({
           Financial Summary
         </Typography>
         <Typography variant="body2" color="text.secondary">
-          Completed jobs scheduled in the selected month.
+          Completed jobs scheduled during the selected period.
         </Typography>
       </div>
 
